@@ -26,12 +26,26 @@ cargo test -p projecty-agentd
 
 ## 打包发布
 
+推送 `v*` 版本标签会触发 `.github/workflows/release.yml`，在 macOS runner 上交叉编译四平台产物并发布到 GitHub Releases；日常 push / PR 不执行发布构建。
+
+首次使用前，在仓库的 **Settings → Secrets and variables → Actions** 配置：
+
+- Secret `UPDATE_SIGNING_KEY_PEM`：完整的 `updates-signing.pem` 私钥内容。
+- Variable `PROJECTY_UPDATE_PUBKEY`：与该私钥匹配的 base64 公钥。
+
 ```bash
-./scripts/release.sh            # 四平台助手二进制 + 签名清单，上传到 GitHub Release
+git tag v0.1.0
+git push origin v0.1.0
+```
+
+也可以在本地运行同一个发布脚本：
+
+```bash
+./scripts/release.sh            # 版本号取当天日期
 ./scripts/release.sh v1.2.0     # 指定版本号
 ```
 
-脚本会先构建 UI、拉取 OfficeCLI，再交叉编译四平台 `projecty`；签名清单并发布到 GitHub Release 需要 `PROJECTY_UPDATE_PUBKEY`、`~/.projecty/updates-signing.pem` 私钥，以及已登录的 `gh`。
+脚本会先构建 UI、拉取 OfficeCLI，再交叉编译四平台 `projecty`；本地发布需要 `PROJECTY_UPDATE_PUBKEY`、`~/.projecty/updates-signing.pem` 私钥，以及已登录的 `gh`。
 
 Release 资产包括四平台二进制、`WebView2Loader.dll`、签名清单和安装 / 卸载脚本。安装命令示例：
 

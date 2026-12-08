@@ -1,0 +1,74 @@
+name: Release
+
+# 只有版本标签会发版。日常 push / PR 仍由 ci.yml 做检查，不构建四平台发行包。
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Build and publish ${{ github.ref_name }}
+    runs-on: macos-latest
+    timeout-minutes: 90
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: agentd/ui-app/package-lock.json
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin, x86_64-apple-darwin, x86_64-pc-windows-gnu, x86_64-unknown-linux-gnu
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Install release toolchain
+        run: |
+          brew install zig mingw-w64 openssl@3
+          cargo install cargo-zigbuild --locked
+
+      - name: Install UI dependencies
+        working-directory: agentd/ui-app
+        run: npm ci
+
+      - name: Prepare update signing key
+        env:
+          UPDATE_SIGNING_KEY_PEM: ${{ secrets.UPDATE_SIGNING_KEY_PEM }}
+          EXPECTED_PUBKEY: ${{ vars.PROJECTY_UPDATE_PUBKEY }}
+        run: |
+          set -euo pipefail
+          [ -n "$UPDATE_SIGNING_KEY_PEM" ] || { echo "缺少 Actions Secret：UPDATE_SIGNING_KEY_PEM"; exit 1; }
+          [ -n "$EXPECTED_PUBKEY" ] || { echo "缺少 Actions Variable：PROJECTY_UPDATE_PUBKEY"; exit 1; }
+
+          KEY="$HOME/.projecty/updates-signing.pem"
+          mkdir -p "$HOME/.projecty"
+          printf '%s\n' "$UPDATE_SIGNING_KEY_PEM" > "$KEY"
+          chmod 600 "$KEY"
+
+          # 私钥和公钥必须配对，否则编进客户端的公钥会验证不了本次签名的清单。
+          export OPENSSL="$(brew --prefix openssl@3)/bin/openssl"
+          DERIVED="$($OPENSSL pkey -in "$KEY" -pubout -outform DER | tail -c 32 | base64)"
+          [ "$DERIVED" = "$EXPECTED_PUBKEY" ] || { echo "签名私钥与 PROJECTY_UPDATE_PUBKEY 不匹配"; exit 1; }
+
+      - name: Build and publish GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PROJECTY_RELEASE_REPO: ${{ github.repository }}
+          PROJECTY_UPDATE_PUBKEY: ${{ vars.PROJECTY_UPDATE_PUBKEY }}
+        run: |
+          set -euo pipefail
+          export OPENSSL="$(brew --prefix openssl@3)/bin/openssl"
+          export UPDATE_SIGNING_KEY="$HOME/.projecty/updates-signing.pem"
+          ./scripts/release.sh "$GITHUB_REF_NAME"
