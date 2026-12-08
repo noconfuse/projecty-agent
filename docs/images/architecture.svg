@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="660" viewBox="0 0 1000 660" role="img" aria-label="Projecty Agent 运行时架构">
+  <defs>
+    <style>
+      text { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", sans-serif; }
+      .bg { fill: #0f1113; }
+      .layer { fill: #171a1e; stroke: #262b31; stroke-width: 1; }
+      .card { fill: #1e2227; stroke: #2d333a; stroke-width: 1; }
+      .card-em { fill: #1f1a12; stroke: #e9a13b; stroke-width: 1; }
+      .title { fill: #f2f3f4; font-size: 25px; font-weight: 600; }
+      .sub { fill: #8b939a; font-size: 13.5px; }
+      .label { fill: #e9a13b; font-size: 11px; font-weight: 600; letter-spacing: 1.6px; }
+      .card-t { fill: #eef0f2; font-size: 15px; font-weight: 600; }
+      .card-s { fill: #8b939a; font-size: 12.5px; }
+      .mini-t { fill: #eef0f2; font-size: 13.5px; font-weight: 600; }
+      .mini-s { fill: #8b939a; font-size: 11px; }
+      .flow { stroke: #4a5058; stroke-width: 1.5; fill: none; }
+    </style>
+  </defs>
+
+  <rect class="bg" x="0" y="0" width="1000" height="660"/>
+  <text class="title" x="40" y="64">Projecty Agent · 运行时架构</text>
+  <text class="sub" x="40" y="94">一套运行时 · 多入口接入 · 治理原生</text>
+
+  <!-- 入口层 -->
+  <rect class="layer" x="40" y="122" width="920" height="112" rx="12"/>
+  <text class="label" x="56" y="150">入口层 · 多入口</text>
+  <rect class="card" x="56" y="164" width="210" height="54" rx="8"/>
+  <text class="card-t" x="161" y="196" text-anchor="middle">桌面界面</text>
+  <rect class="card" x="282" y="164" width="210" height="54" rx="8"/>
+  <text class="card-t" x="387" y="196" text-anchor="middle">群机器人</text>
+  <rect class="card" x="508" y="164" width="210" height="54" rx="8"/>
+  <text class="card-t" x="613" y="196" text-anchor="middle">无头 CLI</text>
+  <rect class="card" x="734" y="164" width="210" height="54" rx="8"/>
+  <text class="card-t" x="839" y="196" text-anchor="middle">MCP / ACP 客户端</text>
+
+  <path class="flow" d="M500 238 L500 246"/>
+  <polygon points="495,244 505,244 500,251" fill="#4a5058"/>
+
+  <!-- Harness 层 -->
+  <rect class="layer" x="40" y="252" width="920" height="142" rx="12"/>
+  <text class="label" x="56" y="280">Harness 层</text>
+  <rect class="card" x="56" y="294" width="436" height="84" rx="8"/>
+  <text class="card-t" x="76" y="330">内置 agent loop</text>
+  <text class="card-s" x="76" y="356">工具 · 技能 · 记忆 · 子 agent · 压缩与重试</text>
+  <rect class="card" x="508" y="294" width="436" height="84" rx="8"/>
+  <text class="card-t" x="528" y="330">ACP 外包</text>
+  <text class="card-s" x="528" y="356">Claude Code · Codex · 外部 agent 进程</text>
+
+  <path class="flow" d="M500 398 L500 406"/>
+  <polygon points="495,404 505,404 500,411" fill="#4a5058"/>
+
+  <!-- 运行时层 -->
+  <rect class="layer" x="40" y="412" width="920" height="142" rx="12"/>
+  <text class="label" x="56" y="440">运行时层</text>
+
+  <rect class="card" x="56" y="454" width="168" height="84" rx="8"/>
+  <text class="mini-t" x="72" y="484">会话运行时</text>
+  <text class="mini-s" x="72" y="506">会话 · 线程</text>
+  <text class="mini-s" x="72" y="522">历史 · 快照</text>
+
+  <rect class="card" x="236" y="454" width="168" height="84" rx="8"/>
+  <text class="mini-t" x="252" y="484">身份单一源</text>
+  <text class="mini-s" x="252" y="506">AgentIdentity</text>
+  <text class="mini-s" x="252" y="522">Key 跟连接走</text>
+
+  <rect class="card" x="416" y="454" width="168" height="84" rx="8"/>
+  <text class="mini-t" x="432" y="484">调度</text>
+  <text class="mini-s" x="432" y="506">定时任务</text>
+  <text class="mini-s" x="432" y="522">无人值守</text>
+
+  <rect class="card" x="596" y="454" width="168" height="84" rx="8"/>
+  <text class="mini-t" x="612" y="484">工作区</text>
+  <text class="mini-s" x="612" y="506">文件 · 终端</text>
+  <text class="mini-s" x="612" y="522">私有快照回滚</text>
+
+  <rect class="card-em" x="776" y="454" width="168" height="84" rx="8"/>
+  <text class="mini-t" x="792" y="484" fill="#f2b45c">治理</text>
+  <text class="mini-s" x="792" y="506" fill="#b8905a">审批 · 写门阀</text>
+  <text class="mini-s" x="792" y="522" fill="#b8905a">操作审计</text>
+
+  <!-- 模型层 -->
+  <rect class="layer" x="40" y="572" width="920" height="62" rx="12"/>
+  <text class="label" x="56" y="608">模型层</text>
+  <text class="card-s" x="140" y="608" fill="#c8cdd2">任意 OpenAI 兼容端点 · 本地模型 · 生图 / 生视频协议</text>
+</svg>

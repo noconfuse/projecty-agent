@@ -1,0 +1,156 @@
+[package]
+name = "projecty-agentd"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+publish = false
+
+[[bin]]
+name = "projecty"
+path = "src/main.rs"
+
+[dependencies]
+anyhow.workspace = true
+axum.workspace = true
+chrono.workspace = true
+clap = { version = "4", features = ["derive", "env"] }
+serde.workspace = true
+serde_json.workspace = true
+tokio = { version = "1", features = [
+  "rt-multi-thread",
+  "macros",
+  "time",
+  "sync",
+  "signal",
+  "process",
+  "fs",
+  "net",
+  "io-util",
+] }
+tracing.workspace = true
+tracing-subscriber.workspace = true
+reqwest = { version = "0.13", default-features = false, features = ["json", "rustls", "query"] }
+# 代理接口拼后端地址：路径段 / 查询值一律交给 `Url` 编码，调用点不许再 `format!` 拼接
+# （拼字符串时 `..` 会被 URL 规范化折叠掉，等于拿连接的 API Key 打任意后端路径）。
+# **Cargo.lock 里已有 2.5.8**（reqwest 带进来的），提成直接依赖不下载新 crate。
+url = "2"
+# 自更新状态机（agentd/src/updater.rs）：下载的二进制按 sha256 记账、
+# 认领与回滚判定都靠它。Cargo.lock 里已有 sha2 0.10 / hex（其他 crate 带进来的），
+# 提成直接依赖不新增编译单元。
+sha2 = "0.10"
+hex = "0.4"
+# 官方更新通道的清单验签：与后端 system::manifest 同一套 Ed25519 口径，
+# 同一把密钥对 —— 公钥编译期注入，清单和镜像不在一个存储上，只信 TLS 不够。
+ed25519-dalek.workspace = true
+# HTTP 传输的 MCP server 要构造自定义请求头（rmcp 的 config 收 HashMap<HeaderName, HeaderValue>）。
+# rmcp 不 re-export http，得自己引一份（版本跟 rmcp 用的对齐 = 同一份 crate）。
+http = "1"
+uuid.workspace = true
+toml = "1"
+# 写 Codex 的 `~/.codex/config.toml` 用 —— `toml` 只能整体重写（注释全丢），
+# `toml_edit` 是格式保留的，改一条不动其余。
+toml_edit = "0.25"
+# 执行视图内嵌终端：跨平台 PTY（wezterm 出品，纯 Rust，无系统依赖），
+# unix 下子进程自动 setsid 成为进程组组长，现有 `kill -TERM -<pid>` 整组杀可复用。
+portable-pty = "0.9"
+# WebSocket 终端桥里 `socket.split()` 收发两端分头用（axum ws 本身不暴露 split）。
+futures-util = "0.3"
+# ── 飞书事件长连接（im/feishu/ws.rs）────────────────────────────────
+# tokio-tungstenite：wss 客户端。**Cargo.lock 里已有 0.29.0**（rig-core 在用，
+# rustls 那套 feature 也是它开的），这里提成直接依赖不下载新 crate；
+# TLS 根证书跟 reqwest 一致走系统/原生那套，别混 native-tls。
+tokio-tungstenite = { version = "0.29", default-features = false, features = ["rustls-tls-native-roots"] }
+# 飞书长连接的帧是自定义 protobuf（pbbp2.proto，官方没 Rust SDK）。
+# 帧结构就 2 个 message、9 个字段 —— 用 prost 的 derive 手写映射，**不引 protoc**
+# （prost-build 要在构建期调 protoc，离线/交叉编译都会断）。lock 里已有 0.14.4。
+prost = "0.14"
+
+# ── 内置 agent（Projecty Agent）────────────────────────────────────────
+# 不靠外部 CLI（claude / goose / codebuddy …），agentd 自己跑 agent loop。
+# Rig 提供：20+ provider 抽象、内置 agent loop（tool_call → 执行 → 回填 → 下一轮）、
+# streaming、以及 `rig-rmcp`（跟 agentd 已有的 rmcp 客户端同一家库，后面接 MCP 用）。
+# 引 `rig` facade（默认带 `rig-agent`）—— `AgentBuilder` 在那儿，不在 `rig-core`。
+rig = "0.44"
+# MCP 工具接进 agent loop：rmcp 起 stdio 客户端连各 MCP server，
+# rig-rmcp 把它们的工具包成 Rig 的 DynamicTool 喂给 AgentBuilder::dynamic_tools。
+rig-rmcp = "0.44"
+# ⚠️ rig-rmcp 引 rmcp 只开了 `client` feature；起 stdio 子进程要 `transport-child-process`，
+#    得在这里显式补上（Cargo 的 feature 是并集，跟 rig-rmcp 那份合并后两者都开）。
+#    版本跟 rig-rmcp 用的对齐（"2" ⇒ 同一份 2.2.0），不会出现两份 rmcp。
+rmcp = { version = "2", features = ["client", "transport-child-process", "transport-streamable-http-client-reqwest"] }
+thiserror = "2"
+# ── 界面右侧栏的「工作空间」：浏览 + 预览 ──────────────────────────────
+# ⚠️ 这四个**都已在 Cargo.lock 里**（backend 在用同一份），加进来不引入任何新 crate，
+#    离线也编得过。改 feature 要小心：一旦扩到本地 registry 里没有的（bzip2 / lzma / zstd），
+#    离线构建就断了。
+# zip + quick-xml：docx 是 zip 容器，正文在 word/document.xml 里 —— 解压 + 抽文本。
+#   ⚠️ feature 必须跟 calamine 声明的一致（`deflate` + 关掉默认），否则会拉 bzip2/lzma/zstd。
+zip = { version = "8.6", default-features = false, features = ["deflate"] }
+quick-xml = "0.41"
+# calamine：xlsx / xls / ods 直接读成单元格（跟 backend 用同一份）。
+calamine.workspace = true
+# CSV/TSV 预览要把 GBK 解码成 UTF-8（中文 Windows 上 Excel 存 CSV 默认就是 GBK）。
+# 本来就在依赖图里（calamine / axum 拉的），这里提成直接依赖。
+encoding_rs = "0.8"
+# base64：把用户传上来的图片编成 `data:` URI 送给模型（见 `assistant::load_image`）。
+# ⚠️ 走 workspace（= 0.22，跟 backend 同一份），Cargo.lock 里本来就有，**不引入新 crate**。
+base64.workspace = true
+# grep 工具的正则引擎。**Cargo.lock 里本来就有 1.13.1**（间接依赖），
+# 这里提成直接依赖 ⇒ 不下载新 crate，版本也不动。
+regex = "=1.13.1"
+# grep / glob 的目录遍历。同上：lock 里已有 2.5.0（间接依赖），不下载。
+walkdir = "=2.5.0"
+# pulldown-cmark：右侧栏预览 markdown（渲染时丢掉原始 HTML，见 files.rs）。
+pulldown-cmark = "0.13"
+
+# ── 配置界面的「真窗口」+ 托盘 ────────────────────────────────────────
+# ⚠️⚠️ **只能按平台限定，别挪到上面的通用 dependencies 里**：
+#    `scripts/release.sh` 用 cargo-zigbuild 从 macOS 交叉编 linux-amd64，而 wry 在
+#    Linux 上要 webkit2gtk-4.1 / gtk3 的 dev 库（pkg-config），从 macOS 编不出来。
+#    ⇒ **Linux 不进这个表**，继续走「打开浏览器」。
+#
+# ⚠️ Windows 这条是真的编得过（2026-11-03 实测：`cargo build --target
+#    x86_64-pc-windows-gnu` 用 brew 的 mingw-w64，29 秒出一个能链接的 exe）：
+#    wry 在 Windows 用 WebView2，纯运行时组件，交叉编不需要 Windows SDK 库。
+#    但它**动态导入 `WebView2Loader.dll`**（loader 的导入库和 DLL 都由
+#    `webview2-com-sys` 自带，构建时拷进 `OUT_DIR/<arch>/`）⇒ Windows 产物是
+#    「exe + 一个 DLL」，不是单个 exe；`scripts/release.sh` 得把那个 DLL 一起带走。
+#
+# 用 Tauri 的**零件**而不是 Tauri 本体：我们只要「一个窗口 + 一个托盘」，
+# 引 Tauri 会连带它整套 CLI / 打包 / 配置，纯属杀鸡用牛刀。
+[target.'cfg(target_os = "macos")'.dependencies]
+tao = "0.37"
+wry = "0.57"
+tray-icon = "0.26"
+# 托盘图标是内嵌的单色 PNG（macOS 模板图），解它用 —— 纯 Rust，无系统依赖。
+png = "0.18"
+# 编辑菜单（⌘C/⌘V/⌘A）的兜底：muda 的 predefined 项在 wry 的 WKWebView 里 responder chain
+# 不走通，改用自定义菜单项 + 手动 `sendAction:`，兜底读系统剪贴板再注入网页。
+objc2 = "0.6"
+objc2-foundation = "0.3"
+objc2-app-kit = "0.3"
+# 全屏点关闭的接力：挂 `NSWindowDidExitFullScreenNotification` 观察者要 block 回调。
+block2 = "0.6"
+
+[target.'cfg(target_os = "windows")'.dependencies]
+tao = "0.37"
+wry = "0.57"
+tray-icon = "0.26"
+# 托盘图标是内嵌的 PNG，解它用 —— 纯 Rust，无系统依赖（和 macOS 那份同一个 crate）。
+png = "0.18"
+# 本机内存采样直接问内核（`GlobalMemoryStatusEx`），不再 fork PowerShell —— 见 `hostinfo`。
+# 只要这一个 feature：编译期多不了多少，链接的还是系统自带的 kernel32。
+windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_System_SystemInformation"] }
+# 系统原生「选目录 / 选文件」框：进程内直接调 `IFileOpenDialog`（资源管理器同款那个框），
+# 也不再 fork PowerShell —— 见 `picker::win`。
+# ⚠️ 这里要的是 **`windows`** 而不是 `windows-sys`：`IFileOpenDialog` 是 COM **接口**
+#    （带 vtable），`windows-sys` 只出常量与自由函数，接口一律在 `windows` 那一份里。
+#    `windows` 0.62.2 **本来就在 Cargo.lock 里**（tao / wry / webview2-com 在用同一份）⇒
+#    离线、交叉编都不断。
+windows = { version = "0.62", features = [
+  "Win32_Foundation",
+  "Win32_System_Com",
+  "Win32_UI_Shell",
+  "Win32_UI_Shell_Common",
+] }

@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <script>
+      // 防主题闪烁:首帧渲染前同步设置主题,默认暗色,以 localStorage 记忆为准。
+      // 存的是偏好(可能是 'system'),所以这里要把系统明暗也解析出来;
+      // 运行期由 stores/theme.svelte.ts 接手。
+      (function () {
+        var root = document.documentElement;
+        try {
+          var pref = localStorage.getItem('projecty.theme');
+          if (pref !== 'light' && pref !== 'dark' && pref !== 'system') pref = 'dark';
+          var dark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+          root.dataset.theme = pref === 'system' ? (dark ? 'dark' : 'light') : pref;
+        } catch (error) {
+          root.dataset.theme = 'dark';
+        }
+      })();
+      // agentd 后端在 `GET /` 响应时把 `"__TOKEN__"` 替换成真 token(同旧 page.html)。
+      // dev 模式(vite)这行不被替换,前端走 import.meta.env.VITE_PROJECTY_TOKEN。
+      window.__PROJECTY_TOKEN__ = "__TOKEN__";
+    </script>
+    <title>Projecty Agent</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    %sveltekit.head%
+  </head>
+  <body data-sveltekit-preload-data="hover">
+    <div style="display: contents">%sveltekit.body%</div>
+    <script>
+      // mac 桌面窗口拖窗（2026-10-21）：WKWebView 不处理 CSS `-webkit-app-region`，
+      // 后端用 `with_ipc_handler` + tao `drag_window()` 接管 ——
+      // 在 topbar（.chat-bar / .bcp-bar / .left-tools / .rt-tabs / .hub-bar / .wd-bar）空白处按下左键
+      // ⇒ 通知 Rust 拖整窗。
+      // ⚠️ **新加顶栏必须把类名加进 HANDLE**：CSS 里的 `app-region: drag` 在 WKWebView 里是
+      //    无效但无害的装饰，真正生效的是这个列表（2026-10-25 用户报「机器人会话顶栏拖不动」）。
+      //    `.wd-bar` = 全屏详情浮层（WebDocOverlay）的顶栏 —— 2026-10-26 用户报它拖不动。
+      // ⚠️ 必须裸 JS + 捕获阶段（SPA 没起来也生效；`.plat-mac-projecty` 只在桌面窗口才有，
+      //    且 `window.ipc` 只有 wry 注入了才有，浏览器里这段自动空跑）。
+      (function () {
+        var HANDLE = '.chat-bar, .bcp-bar, .left-tools, .rt-tabs, .hub-bar, .wd-bar';
+        // 窗口**顶上这条永远能拖**（2026-10-28 用户：全屏兜底「界面出错了」拖不动窗口，
+        // 「任何页面（包括全屏弹窗）顶部都要存在可拖动区域」）。
+        // 为什么不加类名：弹窗遮罩 / 全屏兜底 / 空面板上面没有 topbar，按清单永远补不完 ——
+        // 用户原话是「不应该新加一个又来一遍」。所以判**位置**：屏幕最上面 28px。
+        var TOP_DRAG = 28;
+        function drag() {
+          try { window.ipc.postMessage('projecty-drag'); } catch (_) {}
+        }
+        // 顶部拖窗手势松开后 WebKit 会补发一次 click，命中的常常是铺满全屏的弹窗遮罩 ⇒
+        // 遮罩自己的 onclick 把弹窗关掉（用户报「按住顶部拖动，弹窗消失」）。
+        // 对策：任何一次新按下先清标志；只有「顶部兜底拖窗按下」才重新置上，紧跟其后那次
+        // click 在捕获阶段吞掉。这样点其它地方不受影响，拖到窗外没产生 click 也不残留。
+        var suppressClick = false;
+        document.addEventListener('click', function (e) {
+          if (!suppressClick) return;
+          suppressClick = false;
+          e.stopPropagation();
+          e.preventDefault();
+        }, true);
+        // 按在**浮层 / 定位面板**里（挂在 topbar 里的 fixed 弹层、absolute 弹层如搜索胶囊）⇒
+        // 那是在操作面板，不能拖整窗。
+        // ⚠️ 别再维护「浮层类名清单」（原来这里写死过一个 `.nb`）：真正生效的就是这段裸 JS，
+        //    每加一个浮层都得回来补一笔，漏一次就变成「拖浮层把整个窗口带走」（2026-10-28
+        //    用户：任务 / 无人值守浮层拖动会带动应用，而且「不应该新加一个又来一遍」）。
+        //    改成按位置判：从按下的元素往上走到所属 topbar，路上碰到 fixed / absolute 就是浮层。
+        function insideFloating(start, stop) {
+          for (var n = start; n && n !== stop; n = n.parentElement) {
+            var pos = window.getComputedStyle(n).position;
+            if (pos === 'fixed' || pos === 'absolute') return true;
+          }
+          return false;
+        }
+        document.addEventListener('mousedown', function (e) {
+          if (e.button !== 0) return;
+          suppressClick = false; // 新的一次按下：先清掉上次拖窗布下的标志
+          if (!document.documentElement.classList.contains('plat-mac-projecty')) return;
+          if (!window.ipc || typeof window.ipc.postMessage !== 'function') return;
+          var t = e.target;
+          if (!(t instanceof Element)) return;
+          // 按在可点元素（按钮 / tab / 链接 / 输入）上 ⇒ 那是要点它，**任何情况下都不拖窗**。
+          // ⚠️ 这条必须排在顶部判定**前面**：顶上 28px 里也有按钮（左栏第一行、各 topbar 的
+          //    按钮组），抢了点击就变成「点不动、只会拖窗」。
+          if (t.closest('button, a, input, textarea, select, [contenteditable], .rt-tab-wrap, .ghost')) return;
+          var handle = t.closest(HANDLE);
+          if (handle) {
+            if (insideFloating(t, handle)) return;
+            drag();
+            return;
+          }
+          // 不在任何 topbar 里（全屏兜底 / 弹窗遮罩 / 空面板）：屏幕顶上那条照样拖窗
+          if (e.clientY <= TOP_DRAG) {
+            drag();
+            suppressClick = true;
+          }
+        }, true);
+      })();
+    </script>
+    <script>
+      // 外部链接**永远不在这个窗口里导航**（2026-10-28 用户报：agent 回复里的第三方链接
+      // 一点，整个应用就被那个网页顶掉，回都回不来）。
+      // 判据只有 scheme + origin 两条，和「这个链接是谁画的」无关 —— 聊天 markdown、
+      // 技能说明、以后任何地方冒出来的 <a> 都走这一条，不再维护第二份例外清单。
+      //   · http(s) 且同源（就是工作台自己）⇒ 放行，交给 SPA 自己路由
+      //   · http(s) / mailto ⇒ 拦下，交给 Rust 用系统默认程序打开（桌面窗口走 IPC）
+      //   · 其余 scheme（javascript: / data: / file: / blob: …）⇒ 拦下并丢弃
+      // ⚠️ 为什么不在 wry 的 navigation handler 里做宿主兜底：0.57 的回调**只给 URL、
+      //    不给 targetFrame**，而 WebKit 对 iframe 的导航同样会问这个 delegate ——
+      //    在那儿一律 cancel 会把右栏内置浏览器（跨域 iframe）、文档浮层全废掉。
+      //    所以宿主那侧只兜「新窗口请求」（window.open / target=_blank，见 gui.rs），
+      //    其余交给这里：主 frame 里能发起导航的只剩点击，捕获阶段足够。
+      (function () {
+        function openExternal(url) {
+          if (window.ipc && typeof window.ipc.postMessage === 'function') {
+            try { window.ipc.postMessage('projecty-open-url:' + url); return; } catch (_) {}
+          }
+          window.open(url, '_blank', 'noopener');
+        }
+        function guard(e) {
+          if (e.defaultPrevented || e.button > 1) return;
+          var t = e.target;
+          if (!(t instanceof Element)) return;
+          var a = t.closest('a[href]');
+          if (!a) return;
+          // 带 download 的（存文件）原样放行。
+          if (a.hasAttribute('download')) return;
+          var href = a.getAttribute('href') || '';
+          // 空 href / 页内锚点：SPA 自己的交互，不碰。
+          if (!href || href.charAt(0) === '#') return;
+          var url;
+          try { url = new URL(href, location.href); } catch (_) { e.preventDefault(); return; }
+          var scheme = url.protocol.toLowerCase();
+          if (scheme === 'http:' || scheme === 'https:') {
+            if (url.origin === location.origin) return; // 自己的工作台：让 SPA 路由
+            e.preventDefault();
+            openExternal(url.href);
+            return;
+          }
+          if (scheme === 'mailto:') {
+            e.preventDefault();
+            openExternal(url.href);
+            return;
+          }
+          // 内容里的链接不该有这些 scheme；吃掉，别交给 WebKit。
+          e.preventDefault();
+        }
+        document.addEventListener('click', guard, true);
+        // 中键：click 不触发，走 auxclick；右键留给上下文菜单（button 2 在上面就返回了）。
+        document.addEventListener('auxclick', guard, true);
+      })();
+    </script>
+    <script>
+      // 看门狗:SPA 没启动(JS 加载失败 / 模块语法错 / 早期崩溃)时,页面上什么都没有 ——
+      // 用户在桌面窗口里只看到一片空白,没法排查。这里用**裸 JS**(不依赖任何模块)兜底:
+      //   - 全局 error / unhandledrejection 抓最早的崩溃
+      //   - 3 秒后如果 body 还是空的,画一个错误页
+      // ⚠️ SvelteKit 正常接管后会把这段画的节点删掉(它接管的是 %sveltekit.body% 那个 div),
+      //    所以只要 body 有内容就不介入。
+      (function () {
+        var shown = false;
+        function render(title, body) {
+          if (shown) return;
+          if (document.body && document.body.children.length > 1) return; // SPA 已渲染
+          shown = true;
+          var d = document.createElement('div');
+          d.setAttribute('style',
+            'position:fixed;inset:0;z-index:99999;display:flex;flex-direction:column;' +
+            'align-items:center;justify-content:center;gap:12px;padding:32px;' +
+            'background:#101418;color:#ece7d8;font:14px/1.5 -apple-system,sans-serif;');
+          var h = document.createElement('div');
+          h.textContent = title;
+          h.setAttribute('style', 'font-size:18px;font-weight:600;color:#eb5757;');
+          var p = document.createElement('pre');
+          p.textContent = body;
+          p.setAttribute('style',
+            'max-width:640px;margin:0;padding:10px 14px;background:#0b0e12;' +
+            'border:1px solid #2b323c;border-radius:6px;color:#c9c4b4;' +
+            'font:12px/1.5 ui-monospace,monospace;white-space:pre-wrap;word-break:break-word;');
+          var b = document.createElement('button');
+          b.textContent = '重新加载';
+          b.setAttribute('style',
+            'padding:6px 14px;border:1px solid #2b323c;border-radius:6px;' +
+            'background:#e9a13b;color:#1e2320;font-size:13px;cursor:pointer;');
+          b.onclick = function () { location.reload(); };
+          d.appendChild(h); d.appendChild(p); d.appendChild(b);
+          document.body.appendChild(d);
+        }
+        window.addEventListener('error', function (e) {
+          // 只兜「页面还空着」时的早期错误;SPA 起来之后的错误交给我们自己的错误面板
+          var msg = (e.error && e.error.stack) || e.message || '未知错误';
+          render('界面加载失败', String(msg).slice(0, 2000));
+        });
+        window.addEventListener('unhandledrejection', function (e) {
+          var r = e.reason;
+          render('界面加载失败', String((r && r.stack) || r || '未知错误').slice(0, 2000));
+        });
+        setTimeout(function () {
+          if (!shown && (!document.body || document.body.children.length <= 1)) {
+            render('界面没有启动', '脚本加载后 3 秒仍未渲染。可能是静态资源没拿到,或模块加载失败。');
+          }
+        }, 3000);
+      })();
+    </script>
+  </body>
+</html>

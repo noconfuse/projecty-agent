@@ -1,0 +1,8 @@
+{
+  "enabled": true,
+  "protocol": "ark",
+  "api_key": "sk-test",
+  "host": "https://ark.cn-beijing.volces.com/api/v3",
+  "models": ["doubao-seedance-2-0-260128"],
+  "verified_models": ["doubao-seedance-2-0-260128"]
+}

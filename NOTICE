@@ -1,0 +1,27 @@
+Projecty Agent
+Copyright 2026 Projecty
+
+This product includes software developed at Projecty
+(https://github.com/noconfuse/projecty).
+
+Third-party components:
+
+- OfficeCLI (https://OfficeCLI.AI)
+  Copyright 2026 OfficeCLI
+  Created and maintained by goworm.
+  Licensed under the Apache License, Version 2.0.
+  This notice is retained under Section 4 of the Apache License, Version 2.0.
+
+- codex-acp
+  Copyright 2025 JetBrains s.r.o.
+  Licensed under the Apache License, Version 2.0.
+  See agentd/assets/codex-acp.LICENSE.
+
+- CodeMirror
+  Copyright (c) by Marijn Haverbeke and others.
+  Licensed under the MIT License.
+
+"Projecty" and "Projecty Agent" are trademarks of the copyright holder. The Apache
+License, Version 2.0 does not grant permission to use these trademarks,
+except as required for reasonable and customary use in describing the
+origin of the work.

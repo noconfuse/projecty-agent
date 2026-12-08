@@ -1,0 +1,88 @@
+# macOS
+.DS_Store
+
+# Rust
+/target
+**/*.rs.bk
+
+# Node / SvelteKit
+node_modules
+frontend/.svelte-kit
+frontend/build
+frontend/.vite
+# Vite 每次解析配置时写的临时产物(进程退出不干净就会留在 frontend/ 下),不该入库
+frontend/vite.config.ts.timestamp-*.mjs
+frontend/.env
+# agentd 新版客户端 SPA：vite 产物由 agentd/build.rs 编进二进制，不入库
+agentd/ui-app/.svelte-kit
+agentd/ui-app/build
+agentd/ui-app/vite.config.ts.timestamp-*.mjs
+# 在仓库根误跑 vite 留下的缓存
+/.svelte-kit
+# 截图类验证产物
+agentd/ui-app/.verify-*.png
+
+# Environment
+.env
+.env.*
+!.env.example
+
+# 运行时上传的附件(不应入库)
+uploads/
+
+# 构建产物
+dist/
+
+# release.sh 临时放 MCP / agentd 交叉编译产物,打包完删,不应入库
+# ⚠️ 旧名 agentd-bin/ 已改成 projecty-bin/(跟二进制 projecty 对齐),
+#    两个都留着,免得老分支切回来时残留目录冒到 git status 里。
+deploy/docker/mcp-bin/
+deploy/docker/agentd-bin/
+deploy/docker/projecty-bin/
+
+# agentd 运行时数据目录(私有快照 / 项目级技能 / 技能开关),只对本机成立,不入库
+/.projecty/
+
+# Logs
+*.log
+npm-debug.log*
+pnpm-debug.log*
+yarn-debug.log*
+
+# Python(seed 脚本运行产生的字节码缓存,不入库)
+__pycache__/
+
+# IDE
+.idea
+.vscode
+
+# AI 工具产物(本地状态/临时审查文档,不入库)
+.trae/
+.workbuddy-ai/
+.qoder/
+.workbuddy/
+.workbuddypro/
+CODE_REVIEW_*.md
+# 书稿技能 fbs-bookwriter 的本机残留(该范式已弃用):
+#   .fbs                改写计划/大纲/审计日志等状态文件
+#   .bookwriter-runtime 解压后的技能包缓存(SKILL.md / references / scripts)
+/.fbs/
+/.bookwriter-runtime/
+# 本地临时产物：预览页、分享包、交付输出、旧文件备份
+.trae-html-share-packages/
+ai-change-badge-preview.html
+outputs/
+*.bak-*
+
+# ⚠️ 手册真源是 docs/manual/(入库:后端 include_str! 与前端 ?raw 都读它,
+#    直接编辑即可)。2026-11-17 删掉了旧的本机写作源 deliverables/ 与转换脚本,
+#    保留本行防止临时产物再冒进 git status。
+/deliverables/
+
+# OfficeCLI 的二进制（34MB × 4 个平台 ≈ 136MB，构建期由 scripts/fetch-office.sh 下载，不入库）
+agentd/vendor/
+
+# 视频制作素材（口播稿/制作清单/录屏脚本/模板参数与截图）不入库：
+# 放在仓库根目录的 video/，仅本机使用；docs/ 下同名文件也一并拦住
+/video/
+/docs/产品视频*/

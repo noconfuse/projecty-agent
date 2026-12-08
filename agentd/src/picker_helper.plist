@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- 这个 plist 是 .app 包里磁盘上真实存在的 Contents/Info.plist（picker.rs 编译时写入）。
+	     macOS 10.15+ 的面板由系统服务进程绘制，语言只认**磁盘上的真 bundle**——
+	     裸二进制内嵌 __info_plist 那套它枚举不到（osascript 就是前车之鉴）。 -->
+	<key>CFBundleDevelopmentRegion</key>
+	<string>en</string>
+	<key>CFBundleExecutable</key>
+	<string>dirpicker-helper</string>
+	<key>CFBundleIdentifier</key>
+	<string>com.projecty.projecty.dirpicker</string>
+	<key>CFBundleInfoDictionaryVersion</key>
+	<string>6.0</string>
+	<key>CFBundleName</key>
+	<string>dirpicker-helper</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>1</string>
+	<key>CFBundleVersion</key>
+	<string>1</string>
+	<!-- 关键就这两行：声明支持中文 ⇒ 面板服务用中文画界面（跟系统语言走）。
+	     配套的空 zh-Hans.lproj / zh-Hant.lproj 目录由 picker.rs 一并生成 —
+	     有的系统版本只认磁盘上真实存在的语言目录，白给两份保险。 -->
+	<key>CFBundleAllowMixedLocalizations</key>
+	<true/>
+	<key>CFBundleLocalizations</key>
+	<array>
+		<string>en</string>
+		<string>zh-Hans</string>
+		<string>zh-Hant</string>
+	</array>
+	<!-- 不进 Dock、没有菜单栏 —— 它就只是一个面板。 -->
+	<key>LSUIElement</key>
+	<true/>
+	<key>LSMinimumSystemVersion</key>
+	<string>12.0</string>
+</dict>
+</plist>

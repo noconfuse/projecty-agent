@@ -1,0 +1,17 @@
+title = "Projecty Agent"
+
+[extend]
+useDefault = true
+
+# 示例配置里 `proj_替换成你的_key` / `sk-...` 是占位符，不是凭证。
+[[allowlists]]
+description = "示例配置中的占位符"
+paths = ['''agentd/agentd\.example\.toml''']
+regexes = ['''proj_替换成''']
+
+# API 示例文档里的 `proj_abc12345abcd` 与 `Bearer <jwt>` 都是占位符。
+# 该文档已在当前树删除，但历史提交里仍有，扫全历史时会命中。
+[[allowlists]]
+description = "历史文档中的示例占位符"
+paths = ['''docs/10-AI-Agent与OpenAPI设计\.md''']
+regexes = ['''proj_abc12345abcd''', '''Bearer <jwt>''']

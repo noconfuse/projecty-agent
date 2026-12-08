@@ -1,0 +1,131 @@
+/* 设计令牌:暗色为默认主题,:root[data-theme='light'] 覆盖为浅色。
+   2026-10-04:色彩身份与落地页对齐 —— 暗色为碳面+琥珀,浅色为奶油卡面+深琥珀;
+   语义色体系保留,仅 warning/priority-high 挪向红橙、status-review 挪向柠檬,给琥珀主色让出色相。 */
+:root {
+  color-scheme: dark;
+  --sidebar-width: 240px;
+
+  /* 表面与背景(碳面) */
+  --color-bg: #101418;
+  --color-surface: #171c23;
+  --color-surface-raised: #1d232b;
+  --color-surface-sunken: #0b0e12;
+
+  /* 模态 / 抽屉的遮罩色。**刻意不做明暗两套** —— 遮罩是盖在页面上的中性暗层,两套主题共用同一个值。
+     收口前是 8 处各自硬编码,浓度从 0.30 到 0.60 不等(同一个产品里暗的档位不一样),2026-09-30 统一。 */
+  --color-scrim: rgba(8, 9, 10, 0.6);
+
+  /* 边框 */
+  --color-border: #2b323c;
+  --color-border-strong: #3a424e;
+  --color-border-weak: #232931;
+
+  /* 文字 */
+  --color-text: #ece7d8;
+  --color-text-secondary: #c9c4b4;
+  --color-text-muted: #91938a;
+
+  /* 主色与语义色(琥珀主色;warning 挪向红橙避让) */
+  --color-primary: #e9a13b;
+  --color-primary-strong: #f2b45c;
+  --color-primary-soft: rgba(233, 161, 59, 0.14);
+  /* 琥珀底上的文字色(徽章、今日日期等)。琥珀底+白字对比度仅约 2.2:1,必须用墨色;浅色主题深琥珀底上墨色仍优于白字,故明暗同值。 */
+  --color-on-primary: #1e2320;
+  --color-success: #5bb98b;
+  --color-warning: #e06c4f;
+  --color-danger: #eb5757;
+
+  /* 交互反馈 */
+  --color-hover: rgba(255, 255, 255, 0.05);
+  --color-press: rgba(255, 255, 255, 0.02);
+  --color-focus-ring: 0 0 0 3px rgba(233, 161, 59, 0.3);
+
+  /* 优先级与状态(按 project_statuses.category) */
+  --priority-urgent: #eb5757;
+  --priority-high: #e06c4f;
+  --status-active: #e9a13b;
+  --status-review: #ddd34f;
+  --status-done: #5bb98b;
+
+  /* 任务类型 */
+  --type-design: #8b5cf6;
+  --type-teal: #14b8a6;
+
+  /* 阴影:卡片一律不用投影,仅弹层保留 */
+  --shadow-sm: none;
+  --shadow-md: none;
+  --shadow-popover: 0 8px 24px rgba(0, 0, 0, 0.5), 0 0 0 1px var(--color-border-weak);
+
+  /* 居中的弹窗卡片。**刻意不带 1px 描边环** —— 弹窗卡片自己就有 border,再叠一圈会变成 2px 双边框;
+     而 --shadow-popover 面向的是没有 border 的下拉浮层,那圈描边是给它用的。
+     收口前各弹窗自己硬编码,而且不分明暗主题(暗主题下黑色投影等于看不见),2026-09-30 统一。 */
+  --shadow-modal: 0 12px 32px rgba(0, 0, 0, 0.5);
+
+  /* 层叠档位。**不是令牌,是约定** —— 新增浮层请对号入座,不要再往中间插值。
+       1-5     页面内粘性 / 局部浮层(顶栏、时间轴表头、行内菜单)
+       50      落地页导航
+       90 / 91 wiki 历史抽屉(遮罩 / 面板)
+       1000    模态弹窗(Modal、ModalSheet、SearchPalette、附件预览)
+       1100    模态之上的下拉浮层(Dropdown / ActionMenu / DatePicker / LabelPicker / 两个 Select)
+       2000    Toast
+     2026-09-30:把 SearchPalette 和 ModalSheet 从 100 提到 1000 —— 它们和 Modal 同样是模态却低了一档。
+     当天不撞车(没有需要落在 100 和 1000 之间的东西),但那个空档是给后来者埋的雷。 */
+
+  /* 圆角 */
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+
+  /* 字体与动效 */
+  /* 2026-10-02:去掉 Inter,改为纯系统字体栈。原来 Inter 排第一,和 docs/01 决策 12
+     「不使用 Inter/Intel One/Roboto 作为主字体」直接冲突,而且它只覆盖拉丁字母 ——
+     中文实际落到 PingFang SC,导致同一行里拉丁比中文重一档(落地页 h2 上最明显)。
+     现在由平台 UI 字体统一领衔:macOS 走 SF Pro、Windows 走 Segoe UI,中文按序回退到
+     苹方 / HarmonyOS Sans / MiSans / 微软雅黑。零外部依赖、零额外体积。
+     回退是**逐字符**解析的,所以拉丁和中文可以来自不同字体,这是预期行为。 */
+  --font-ui: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "HarmonyOS Sans SC", "MiSans", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif;
+  --font-mono: "SF Mono", "SFMono-Regular", "Cascadia Code", "JetBrains Mono", Menlo, monospace;
+  --transition-fast: 120ms ease;
+
+  /* 聊天阅读节奏（2026-11-26）：正文 / 过程 / 诊断三级。
+     长时办公的疲劳来自「所有信息挤在同一档」而不是单纯字小 —— 字号、字重、
+     颜色、间距必须一起分档，眼睛才知道先看哪、后看哪、哪可以跳过。
+     间距按 4px 网格；只允许这三档，新增内容对号入座，别再插中间值。 */
+  --type-chat-body: 14px;       /* 回答正文：主角 */
+  --type-chat-body-lh: 1.75;    /* 中文长文行高 */
+  --type-chat-label: 12px;      /* 过程条 / 来源标签：次要但可读 */
+  --type-chat-meta: 11px;       /* 诊断信息：需要时才看 */
+  --space-chat-paragraph: 12px; /* 正文段与段之间 */
+  --space-chat-turn: 28px;      /* 轮与轮之间 */
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+  /* 奶油卡面:与暗色碳面同族的暖纸身份 */
+  --color-bg: #f4f0e6;
+  --color-surface: #faf7ee;
+  --color-surface-raised: #fdfbf4;
+  --color-surface-sunken: #ece7d8;
+  --color-border: #ddd6c3;
+  --color-border-strong: #c7bfa9;
+  --color-border-weak: #e8e3d3;
+  --color-text: #1e2320;
+  --color-text-secondary: #45483f;
+  --color-text-muted: #6b6a5e;
+  --color-primary: #b57607;
+  --color-primary-strong: #8a5c06;
+  --color-primary-soft: #f3e9d2;
+  --color-success: #2fa36b;
+  --color-warning: #bd4a2c;
+  --color-danger: #d85462;
+  --color-hover: rgba(0, 0, 0, 0.04);
+  --color-press: rgba(0, 0, 0, 0.02);
+  --color-focus-ring: 0 0 0 3px rgba(181, 118, 7, 0.28);
+  --priority-urgent: #d33535;
+  --priority-high: #bd4a2c;
+  --status-active: #b57607;
+  --status-review: #857c14;
+  --status-done: #2fa36b;
+  --shadow-popover: 0 8px 24px rgba(30, 35, 32, 0.12), 0 0 0 1px var(--color-border);
+  --shadow-modal: 0 12px 32px rgba(30, 35, 32, 0.16);
+}

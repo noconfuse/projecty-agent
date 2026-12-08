@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32" role="img" aria-label="Projecty">
+  <title>Projecty</title>
+  <style>
+    /* 与 tokens.css --color-primary 一致 */
+    .tile { fill: #e9a13b; }
+    @media (prefers-color-scheme: light) {
+      .tile { fill: #b57607; }
+    }
+  </style>
+  <rect class="tile" width="32" height="32" rx="8" />
+  <g fill="none" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M12.75 8V24.5" />
+    <path d="M7 13.5H18.5" />
+    <path d="M12.75 14.8L6.6 21.5" />
+    <path d="M12.75 14.8L18.9 21.5" />
+  </g>
+  <circle cx="23" cy="11.8" r="2.65" fill="#ffffff" />
+</svg>

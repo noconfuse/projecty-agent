@@ -1,0 +1,282 @@
+/* 全局组件类:按钮/表单/卡片/表格/徽章统一走令牌,页面级覆盖在各自 <style> 中。 */
+
+/* 页面骨架 */
+.page-grid { display: grid; gap: 16px; }
+/* 薄纸张卡片 — 纯白 surface + 1px 细边框 + 小圆角, 无阴影 */
+.workspace-card { background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-md); padding: 14px; }
+/* 嵌套卡片去边框 — 内层不应再画一个盒子 */
+.workspace-card .workspace-card { border: 0; border-radius: 0; padding: 0; background: transparent; }
+
+/* Segmented 分段控件 — 页面级筛选/切换 tab 的统一语言
+   容器: surface-sunken 底 + 细边框 + 小圆角
+   默认: 透明底 + text-muted
+   active: surface 底 + text + font-weight + 1px border outline
+   按钮紧凑 padding: 3px 8px, 圆角比容器小 2px
+*/
+.segmented { display: inline-flex; gap: 2px; padding: 2px; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface-sunken); }
+.segmented button { padding: 3px 8px; border-radius: calc(var(--radius-md) - 2px); background: transparent; color: var(--color-text-muted); font-size: 12px; cursor: pointer; transition: background-color var(--transition-fast), color var(--transition-fast); border: 0; }
+.segmented button:hover { color: var(--color-text-secondary); }
+.segmented button.active { background: var(--color-surface); color: var(--color-text); font-weight: 500; box-shadow: 0 0 0 1px var(--color-border); }
+.segmented a { padding: 3px 8px; border-radius: calc(var(--radius-md) - 2px); background: transparent; color: var(--color-text-muted); font-size: 12px; cursor: pointer; transition: background-color var(--transition-fast), color var(--transition-fast); border: 0; text-decoration: none; display: inline-block; }
+.segmented a:hover { color: var(--color-text-secondary); }
+.segmented a[aria-selected='true'] { background: var(--color-surface); color: var(--color-text); font-weight: 500; box-shadow: 0 0 0 1px var(--color-border); }
+.segmented .n { font-size: 11px; color: var(--color-text-muted); font-family: var(--font-mono); margin-left: 3px; }
+
+/* 页头 */
+.page-title { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 16px; }
+.page-title h1 { margin: 0 0 4px; font-size: 20px; font-weight: 500; letter-spacing: -0.01em; }
+.page-title p { margin: 0; color: var(--color-text-muted); font-size: 13px; }
+
+/* 面包屑:末项为当前页,其余可点击 */
+.breadcrumb { display: flex; align-items: center; flex-wrap: wrap; gap: 2px; margin-bottom: 6px; font-size: 12px; color: var(--color-text-muted); }
+.breadcrumb a { padding: 2px 4px; border-radius: var(--radius-sm); color: var(--color-text-muted); transition: color var(--transition-fast), background-color var(--transition-fast); }
+.breadcrumb a:hover { color: var(--color-text); background: var(--color-hover); }
+.breadcrumb .crumb-sep { color: var(--color-border-strong); padding: 0 2px; }
+.breadcrumb .crumb-current { padding: 2px 4px; color: var(--color-text-secondary); }
+.page-eyebrow { display: block; margin-bottom: 4px; color: var(--color-text-muted); font-size: 12px; letter-spacing: 0.02em; }
+
+/* 按钮 — Notion 式灰度体系: 主按钮反色实心, 其余灰度递进, 不靠饱和色表达层次。
+
+   Tier 1 btn-primary: 反色实心(浅主题黑底白字/暗主题白底黑字) — 页面主操作
+   Tier 2 btn-secondary: 透明 + 边框 — 弹窗取消/次操作
+   Tier 3 btn-muted: 透明 + 无边框 + text-muted — 最低权重, 列表行内辅助
+   Tier 4 btn-text: primary 色无边框 — 链接式, 表单内
+   Tier 5 btn-danger: 红色文字 — 列表行内删除/移除
+   
+   尺寸档位(与表单控件对齐,以全局裸控件基线 36px 为标准档): 紧凑档 btn-sm/field.small (32px), 标准档 btn/field/dd-trigger (36px), 宽松档登录页 (44px)
+   废弃: ghost-button, danger-button, danger-text
+*/
+.btn, .btn-sm {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  border: 1px solid transparent; border-radius: var(--radius-md);
+  font-weight: 500; font-size: 13px; cursor: pointer;
+  transition: background-color var(--transition-fast), color var(--transition-fast), border-color var(--transition-fast);
+  user-select: none; white-space: nowrap; background: transparent;
+}
+.btn svg, .btn-sm svg { width: 14px; height: 14px; flex: none; color: currentColor; }
+.btn    { min-height: 36px; padding: 7px 12px; }
+.btn-sm { min-height: 32px; padding: 5px 10px; font-size: 12px; border-radius: var(--radius-md); }
+.btn:disabled, .btn-sm:disabled { opacity: 0.5; cursor: not-allowed; }
+
+.btn-primary { background: var(--color-text); color: var(--color-bg); border-color: transparent; }
+.btn-primary:hover { background: var(--color-text-secondary); }
+
+.btn-secondary { color: var(--color-text-secondary); border-color: var(--color-border); }
+.btn-secondary:hover { background: var(--color-hover); color: var(--color-text); }
+.btn-secondary.danger { color: var(--color-danger); border-color: rgba(235, 87, 87, 0.4); }
+.btn-secondary.danger:hover { background: rgba(235, 87, 87, 0.08); }
+
+.btn-muted { color: var(--color-text-muted); }
+.btn-muted:hover { background: var(--color-hover); color: var(--color-text-secondary); }
+
+.btn-text { color: var(--color-primary); }
+.btn-text:hover { color: var(--color-primary-strong); }
+
+.btn-danger { color: var(--color-danger); }
+.btn-danger:hover { background: rgba(235, 87, 87, 0.08); }
+
+/* 图标按钮:btn/btn-sm 的方形变体,用于行内删除/操作; min-height:0 豁免尺寸档位,保持固定方形 */
+.btn.icon-btn, .btn-sm.icon-btn { padding: 3px; width: 28px; height: 28px; min-height: 0; }
+.btn-sm.icon-btn { width: 24px; height: 24px; }
+.btn.icon-btn svg, .btn-sm.icon-btn svg { width: 13px; height: 13px; margin: 0; }
+
+/* 文本按钮:链接式行内操作(周期/里程碑/wiki 条目操作),a/button 通用,无框无底,灰字 hover 加深 */
+.text-button { padding: 0; border: 0; background: transparent; color: var(--color-text-secondary); font-size: 13px; cursor: pointer; transition: color var(--transition-fast), opacity var(--transition-fast); }
+.text-button:hover { color: var(--color-text); }
+.text-button.danger { color: var(--color-danger); }
+.text-button.danger:hover { color: var(--color-danger); opacity: 0.8; }
+
+/* 右对齐按钮行:弹窗 / 页面表单底部的「取消 + 确认」。全站**统一用这一个类** ——
+   原来各页自造的 .modal-footer / .modal-actions / .form-actions 三个名字已合并到这里。
+   注意:这里的 gap 只管横向间距;「与上方内容拉多少距离」是各容器布局的事,留在各自作用域里。 */
+.form-actions { display: flex; justify-content: flex-end; gap: 8px; }
+
+/* 纵向表单栈 —— 弹窗 / 页面表单里「字段自上而下排列」的统一容器。
+   原先这套骨架有 7 个名字各写一遍(.modal-form / .wl-modal-form / .subtask-modal-form /
+   .task-form / .edit-form / .create-form / .settings-form),2026-09-30 收成一个类。
+   这里只放两行骨架:容器间距 + 字段行(标签在上、控件在下)。各表单自己的
+   label 字重/颜色、em 颜色、输入宽度、textarea resize 等细节仍留在各自 <style> 里 ——
+   所以这个类**只管骨架,不管排版细节**。
+   注意 label 用的是后代选择器而非 > :periods / work-logs / TaskCreateModal / 子任务弹窗
+   都把 label 包在 .modal-row / .form-row 这类两列行容器里,用 > 会漏掉它们。 */
+.form-stack { display: grid; gap: 14px; }
+.form-stack label { display: grid; gap: 6px; }
+/* 「不挂在 <label> 上的字段」的容器 —— 单选组 / 多选组件那种,标签用
+   <span class="group-label"> 顶替,骨架与 .form-stack label 相同(标签在上、控件在下)。
+   用 `.form-stack` 做前缀而不是裸 `.field-group`:Board.svelte:350 有个同名但无关的
+   `.group-label`(看板列头,12px),加前缀既覆盖页面里的用法,又碰不到它。 */
+.form-stack .field-group { display: grid; gap: 6px; }
+/* 弹窗表单的「字段标签」样式:全站唯一一份,页面不必再各写一遍 ——
+   新弹窗只要写 <label><span>标签</span><控件/></label> 就自动对上。
+   ⚠️ 必须用 > 收窄:.form-stack label 是全局后代选择器,label 套 label(单选/复选组)时
+   后代写法会把子项的 span 也染成 secondary + 500 —— settings/webhooks 的事件类型那组踩过。
+   `.form-grid`(两列版式,Create*Modal 用)的字段标签与 .form-stack 共用这一份。
+   字号 13px:与 .field 控件、裸 input(globals.css)以及旧的全局 .form-label 一致(都是 13px),
+   标签和它下面的输入框一样大,一块看过去是整的。2026-10-01 全站统一收在这一份 ——
+   页面不必再写 font-size:13px(milestones / periods / work-logs / TaskCreateModal /
+   tasks/[taskKey] 各留了一份,冗余但无害;真要清理注意 tasks/[taskKey] 那条还捎带着
+   .subtask-attachments-field > span.field-label,不能整条删)。
+   第三行是「不挂在 <label> 上的字段标签」(.field-group 里的 group-label:users 的「所属部门」、
+   wiki 的「类型」)。它必须跟着一起收在这儿 —— 否则同一个弹窗里「登录账号」13px、
+   「所属部门」14px,一眼看得出来。
+   这里用**后代**写法 `.form-stack .group-label`(不是 `>`):页面里它可能被再包一层。
+   ⚠️ 不能写成裸 `.group-label`:Board.svelte:350 有个同名但无关的类(看板列头,12px),
+   裸选择器会把它一起改掉;`.form-stack` 前缀正好把它排除在外。 */
+.form-stack > label > span,
+.form-grid > label > span,
+.form-stack .group-label { color: var(--color-text-secondary); font-size: 13px; font-weight: 500; }
+
+/* `.form-grid` —— 弹窗表单的**两列**版式(.form-stack 是单列)。
+   2026-10-01 从 CreateProjectModal / CreateDepartmentModal 各一份**逐字节相同**的副本提升上来 ——
+   和上面那份标签样式配套:标签样式早就在全局了,版式却还留在页面里,半吊子。
+   两个 Create*Modal 的副本已经删掉,新弹窗直接写 <div class="form-grid"> 就对上。
+   `gap: 6px`(标签↔控件)已与 .form-stack label 统一(2026-10-01)。提升上来时照搬的是 5px,
+   这次对齐 —— 代价是两个弹窗每个字段高 1px。
+   窄屏折叠(560px 以下转单列)这次也提到全局了。原先只有 CreateProjectModal 写了一份,
+   CreateDepartmentModal 没有:500px 视口实测部门弹窗仍是两列各 182px,输入框被挤扁。 */
+.form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 14px; }
+.form-grid label { display: grid; gap: 6px; font-size: 13px; }
+.form-grid label.full { grid-column: 1 / -1; }
+/* 窄屏转单列。必须排在上面 .form-grid 之后:特异性同为 (0,1,0),靠顺序取胜。 */
+@media (max-width: 560px) { .form-grid { grid-template-columns: 1fr; } }
+
+/* 筛选栏 —— 列表页/详情页「一行筛选控件」的统一骨架(2026-09-30 收口)。
+   收口前这套东西有 4 份实现、4 套类名、4 种容器形状:
+     · routes/(app)/tasks              .toolbar + .toolbar-right(flex space-between,30/36/28 混排)
+     · projects/[projectKey]/tasks     .filter-bar(grid 7 列) + .filter-bar.more
+     · projects/[projectKey]/logs      .filter-bar(grid 5 列,与上面同名不同物)
+     · routes/(app)/users              .filters(flex + 带边框下沉面板)
+   现在统一成:flex 行 + gap 8px + 可换行;控件高度靠 .field / .dd-trigger.boxed / .btn
+   各自的标准档(都是 36px)。⚠️ 不要把 .segmented(实测 30px)放进筛选行 ——
+   和 36px 的控件摆同一条水平线上高度一定不齐,视图/范围切换请放页头 meta 行。
+   这里只放「骨架」:容器排列 + 搜索框宽度 + 重置按钮定位 + 展开面板 + 回显 chips。
+   各页自己的筛选字段取舍留在各自 <style> 里。
+   ⚠️ 写路径时别用星号通配:上面若写成 projects/[星]/tasks,那个「星斜杠」会提前把本注释闭合,
+   紧随其后的 .filter-bar 规则会被拼进一条垃圾选择器而整条失效(2026-09-30 踩过)。 */
+.filter-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 10px; }
+/* 搜索框吃掉剩余宽度但有上限:宽屏下不被拉成一条长条,窄屏下整行换行而不是被挤成 0 宽 */
+.filter-bar .filter-search { flex: 1 1 200px; max-width: 320px; }
+/* 「重置」常驻右端:没有筛选时 disabled,不让整行控件随条件有无左右抖动 */
+.filter-bar .filter-reset { margin-left: auto; }
+/* ⚠️ Dropdown 的 .dd-trigger.boxed 在组件里自带 width:100%(那是给 grid 表格/表单列用的),
+   直接当 flex 子项会让**每个下拉各占一整行**。这里用 button 元素选择器把特异性提到
+   (0,3,1),压过组件的 .dd-trigger.boxed.svelte-xxx (0,3,0) —— 靠元素名赢,不靠加载顺序。
+   flex-basis 116px:宽度不随选中项文案长短跳动;grow 上限 200px:宽屏下不被拉成一条长条。 */
+.filter-bar > button.dd-trigger.boxed,
+.filter-bar-more > button.dd-trigger.boxed { width: auto; flex: 1 1 116px; max-width: 200px; }
+/* ⚠️ DatePicker 的 .dp-trigger.boxed 与 Dropdown 同款(也自带 width:100%),同一把刀再压一遍 ——
+   否则把日期控件放进 .filter-bar 会各占一整行。日期控件不需要抢宽度,所以用 0 1 160px 而非 1 1。 */
+.filter-bar > button.dp-trigger.boxed,
+.filter-bar-more > button.dp-trigger.boxed { width: auto; flex: 0 1 160px; max-width: 200px; }
+@media (max-width: 640px) { .filter-bar .filter-search { flex-basis: 100%; max-width: none; } }
+/* 竖分隔:把「视图设置」(如看板的泳道分组)与真正的筛选条件分开。
+   只做分隔,不抢宽度 —— flex: none 保证它自己不被拉伸。 */
+.filter-sep { flex: none; width: 1px; height: 20px; margin: 0 2px; background: var(--color-border); }
+/* 「更多筛选」展开面板:同一套控件语言,只把次要条件圈成一块 —— 下沉底 + 内边距 + 细边框 */
+.filter-bar-more { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px; margin: -4px 0 10px; border: 1px solid var(--color-border-weak); border-radius: var(--radius-md); background: var(--color-surface-sunken); }
+/* 已生效筛选的回显行:左「已选 N 项 + 可单点取消的 chips」,右「共 N 条」结果数。
+   这一行**常驻**(即使没有筛选也渲染),这样「共 N 条」的位置固定,列表上方不会因为
+   有没有筛选而多一行/少一行。 */
+.filter-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 12px; font-size: 12px; }
+.filter-count { color: var(--color-text-muted); }
+.filter-total { margin-left: auto; color: var(--color-text-muted); font-variant-numeric: tabular-nums; }
+.filter-tag { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; background: var(--color-primary-soft); color: var(--color-primary-strong); font-size: 12px; }
+.filter-tag button { padding: 0; border: 0; background: transparent; color: inherit; font-size: 13px; cursor: pointer; opacity: 0.7; }
+.filter-tag button:hover { opacity: 1; }
+/* 独立筛选开关的 on 态(可同时开的开关,如「隐藏已完成」「包含已停用」)。
+   不能用 .btn-primary —— 它在本项目的语义是「页面主操作按钮」(浅主题黑底白字),
+   拿来当选中态会读成 CTA;这里与 .filter-tag(已生效筛选的回显色)同一套配色。
+   用法(两个 class: 必须互斥 —— btn-muted 在本文件里更靠后,叠加会盖掉文字色):
+     <button class="btn" class:btn-muted={!on} class:filter-toggle={on}> */
+.filter-toggle { background: var(--color-primary-soft); color: var(--color-primary-strong); border-color: transparent; }
+.filter-toggle:hover { background: color-mix(in srgb, var(--color-primary) 22%, transparent); }
+
+/* 表单控件统一 — 标准档 36px(对齐全局裸控件基线) / 紧凑档 field.small 32px,圆角统一 radius-md */
+.field { width: 100%; min-height: 36px; border: 1px solid var(--color-border); border-radius: var(--radius-md); padding: 7px 10px; background: var(--color-surface-sunken); color: var(--color-text); font-size: 13px; transition: border-color var(--transition-fast); box-sizing: border-box; appearance: none; -webkit-appearance: none; }
+.field:hover { border-color: var(--color-border-strong); }
+.field:focus { border-color: var(--color-primary); outline: none; }
+.field:disabled { opacity: 0.6; cursor: not-allowed; }
+.field.small { min-height: 32px; padding: 5px 8px; font-size: 12px; border-radius: var(--radius-md); }
+/* 下拉箭头与 Dropdown 组件 dd-chevron 同为角箭头(chevron)语言。
+   ⚠️ 不要改回 data-URI SVG:以 url() 加载的 SVG 处于 secure static mode,
+   `currentColor` 解析的是 SVG 文档自己的颜色(初始值 = 黑),而不是宿主元素的 color ——
+   暗色(本仓库的默认主题)下就成了黑画在黑底上,实测亮度差只有 9,等于看不见。
+   这里用两个 45°/135° 的窄带 gradient 拼出同一个角箭头,颜色走令牌(两套主题都对)。 */
+.field.select { padding-right: 26px; background-image: linear-gradient(45deg, transparent 43%, var(--color-text-muted) 43%, var(--color-text-muted) 57%, transparent 57%), linear-gradient(135deg, transparent 43%, var(--color-text-muted) 43%, var(--color-text-muted) 57%, transparent 57%); background-repeat: no-repeat; background-position: calc(100% - 17.5px) calc(50% - 2.5px), calc(100% - 12.5px) calc(50% - 2.5px); background-size: 5px 5px, 5px 5px; }
+textarea.field { resize: vertical; min-height: 60px; }
+/* 透明背景变体:内嵌在 panel/table 单元格里; min-height:0 豁免尺寸档位 */
+.field.flat { min-height: 0; background: transparent; border-color: transparent; padding: 4px 8px; }
+.field.flat:focus { border-color: var(--color-border); background: var(--color-surface); }
+.field.flat.select { background-image: none; padding-right: 8px; }
+/* checkbox / radio */
+input[type="checkbox"].field, input[type="radio"].field { width: auto; min-height: 0; padding: 0; background: none; border: none; appearance: auto; -webkit-appearance: auto; transform: scale(1.05); }
+.form-label { display: block; margin-bottom: 5px; color: var(--color-text-secondary); font-size: 13px; font-weight: 400; }
+
+/* 表格 */
+.data-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.data-table th { padding: 8px 10px; text-align: left; color: var(--color-text-muted); font-size: 12px; font-weight: 400; border-bottom: 1px solid var(--color-border); white-space: nowrap; }
+.data-table td { padding: 10px; color: var(--color-text-secondary); border-bottom: 1px solid var(--color-border-weak); }
+.data-table tbody tr { transition: background-color var(--transition-fast); }
+.data-table tbody tr:hover { background: var(--color-hover); }
+
+/* 配置展示:行式清单 —— 「左灰标签 / 右值 / 细弱分隔线」。
+   标记固定为 <dl class="kv-list"><div><dt>标签</dt><dd>值</dd></div></dl>,
+   2026-10-01 由三处实现收成一份(settings/profile 的裸 dl、projects/[projectKey]/settings 的 .info)。
+   ⚠️ 不要改名成 .info:tasks/[taskKey] 的 .panel-title .info 是另一个东西(斜体等宽的帮助标记)。
+   ⚠️ 也别把 departments/[departmentId] 的 .info-list 卡片网格并进来 —— 那是「概览条」,
+   150px 定宽格子装不下「描述」这类长文本(项目设置页 2026-09-30 已论证过)。
+   末行去掉分隔线:清单下面通常紧跟别的内容,留一条线会像「还有一行」。 */
+.kv-list { display: grid; margin: 0; }
+.kv-list > div { display: flex; align-items: baseline; justify-content: space-between; gap: 20px; padding: 9px 0; border-bottom: 1px solid var(--color-border-weak); }
+.kv-list > div:last-child { border-bottom: 0; padding-bottom: 0; }
+.kv-list dt { color: var(--color-text-muted); font-size: 13px; }
+.kv-list dd { margin: 0; font-size: 13px; font-weight: 500; text-align: right; }
+.kv-list code { font-family: var(--font-mono); font-size: 12px; }
+/* 长文本行:标签在上、值在下 —— 右对齐的多行文字读起来很别扭;值降一档字重与颜色 */
+.kv-list > div.block { display: grid; align-items: start; gap: 4px; }
+.kv-list > div.block dd { text-align: left; font-weight: 400; color: var(--color-text-secondary); }
+
+/* 徽章 */
+.status-pill { display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; padding: 2px 8px; font-size: 12px; font-weight: 400; background: var(--color-primary-soft); color: var(--color-primary-strong); white-space: nowrap; }
+.status-pill::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+
+/* 状态与提示类(从 18 个页面的内联副本提升为全局) */
+.state-box { display: grid; place-items: center; min-height: 200px; text-align: center; color: var(--color-text-muted); font-size: 13px; }
+.error-state { color: var(--color-danger); margin-bottom: 12px; font-size: 13px; }
+.empty-inline { padding: 16px; text-align: center; color: var(--color-text-muted); font-size: 13px; }
+.muted { color: var(--color-text-muted); font-size: 12px; }
+.section-heading { margin: 0; font-size: 14px; font-weight: 500; }
+.task-key { font-family: var(--font-mono); font-size: 12px; color: var(--color-text-muted); }
+
+/* 页面头部统一: meta-row 左 + header-actions 右 */
+.page-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+/* 元数据行:组与组之间留 --meta-gap(任务页的「视图切换控件 | 统计数字」就是两个组),换行 6px。
+   ⚠️「·」是**标点**,不是分组 —— 它必须和两侧文字紧贴,不能吃那 16px 组间距。
+   所以用 margin-inline 把组间距抵消掉、只留 4px(≈一个普通空格的宽度,与项目列表页
+   <PageHeader description> 渲染出的 <p class="hint">「共 13 项 · 第 1 页」对齐)。
+   写 calc(4px - var(--meta-gap)) 而不是写死 -12px:以后有人调 --meta-gap 这里会自动跟随。
+   不加这条的话,「共 12 条 · 第 1 页」的点会孤零零飘在 32px 空白里(2026-10-03 用户反馈)。 */
+.meta-row { --meta-gap: 16px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px var(--meta-gap); font-size: 13px; color: var(--color-text-muted); }
+.meta-item { display: inline-flex; align-items: center; }
+.meta-item.ok { color: var(--color-success); }
+.meta-item.danger { color: var(--color-danger); }
+/* ⚠️ 分隔点用 --color-text-muted,与正文同色 —— 不能用 --color-border。
+   实测(2026-10-03,CDP 读 getComputedStyle + 算 WCAG):
+     --color-border 深色 #2b323c vs 页面底 #101418 = **1.43:1**
+     --color-border 浅色 #ddd6c3 vs 页面底 #f4f0e6 = **1.27:1**
+   两套主题下这个点都等于**看不见**(非文本最低 3:1)。点一没,「共 12 条」和「第 1 页」
+   就被 16px 空白隔成两个不相干的块 —— 这才是「看着乱」的真正来源。
+   同色后 = 5.94:1 / 4.80:1,与项目列表页 <PageHeader description> 里那个点一致
+   (那里是纯文本,点天然就是 --color-text-muted),也与审计页自己的局部 .sep 一致。 */
+.sep { color: var(--color-text-muted); }
+/* 只在 .meta-row 内抵消 —— 审计页的 .sep(活跃 Agent 的「名·actor·key」)在表格单元格里,
+   是另一套上下文,不能误伤。 */
+.meta-row .sep { margin-inline: calc(4px - var(--meta-gap)); }
+.header-actions { display: flex; gap: 4px; align-items: center; }
+
+/* 分页 pager 统一 */
+.pager { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
+.pager.center { justify-content: center; }
+.pager .page-info { color: var(--color-text-muted); font-size: 12px; margin-right: auto; }
+
+@media (max-width: 768px) { .page-title { align-items: stretch; flex-direction: column; } }

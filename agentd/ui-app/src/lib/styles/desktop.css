@@ -1,0 +1,404 @@
+/* ── 桌面端增量层 ────────────────────────────────────────────────
+   基准在网页端：本目录的 tokens.css / globals.css / components.css 是指向
+   `frontend/src/lib/styles/` 同名文件的软链接 —— **改基准去网页端改**，客户端自动跟随，
+   不要再在客户端复制一份（两份手写副本是 2026-10-28 之前色调漂移的根因）。
+
+   这里只写「只有客户端需要」的东西，import 顺序排在三个基准文件之后：
+     ① 桌面专属令牌（目录栏底色、更淡一档的文字、会话内查找高亮）
+     ② 两处**刻意保留的分叉**（2026-10-25 更亮的边框三档 / 2026-10-21 琥珀底浅米字）
+     ③ 动效令牌（反馈 / 结构 / 大幅三档 + 两条曲线）
+     ④ 桌面窗口行为（mac 拖窗、5px 滚动条、拖分割线禁选中）
+     ⑤ 桌面独有组件（.dlg-btn、载入刻度）
+
+   判断放哪儿：两版都该变 → 改网页端基准；只有客户端要 → 写这里。 */
+
+:root {
+  /* ① 桌面专属：右栏里文件树 / 历史抽屉 / 变更列表那一窄条，比内容区略沉一档 */
+  --color-surface-aside: #12161c;
+  /* 比 muted 再淡一档：日期分隔线、轮尾分隔点、CLI 原始输出这类「在场但不抢」的字 */
+  --color-text-faint: #6e716a;
+  /* 会话内搜索（⌘F）的高亮底 / 当前命中底 */
+  --color-find-hit: rgba(233, 161, 59, 0.3);
+  --color-find-hit-on: #e9a13b;
+
+  /* ② 刻意分叉（用户 2026-10-28 拍板：分割线的两端不必统一、琥珀底保留浅米字）。
+     边框三档 2026-10-25 在桌面端整体提亮一档（1.82 / 1.44 / 1.33:1），
+     网页端的旧值偏淡 —— 这一处只跟桌面端走。 */
+  --color-border: #39424f;
+  --color-border-strong: #4b5563;
+  --color-border-weak: #2b323c;
+  --color-on-primary: #f7f3e8;
+
+  /* ③ 动效三档。反馈（hover/press/颜色）→ fast，结构（浮层进出、面板宽度）→ base，
+     大幅（栏收放、整块切换）→ slow。新代码不要再写裸毫秒数。
+     ⚠️ 退出比进入快一档：进场用 base 的，退场用 fast。
+     ⚠️ 所有新增动画都要在 `prefers-reduced-motion: reduce` 里早退。 */
+  --motion-fast: 120ms;
+  --motion-base: 200ms;
+  --motion-slow: 240ms;
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+:root[data-theme='light'] {
+  --color-surface-aside: #f0ead9;
+  --color-text-faint: #9a988c;
+  --color-find-hit: #f4e2bb;
+  --color-find-hit-on: #b57607;
+  --color-border: #c0b7a0;
+  --color-border-strong: #a99f86;
+  --color-border-weak: #cfc7b1;
+}
+
+/* ④ 桌面窗口行为 ───────────────────────────────────────────── */
+
+/* mac 桌面窗口（透明标题栏 + 内容延伸）拖窗：
+   ⚠️ WKWebView **不处理** `-webkit-app-region`（那是 Chrome/Electron 的概念）——
+   真正的拖窗由 app.html 的 topbar mousedown → `window.ipc.postMessage('projecty-drag')`
+   → 后端 tao `window.drag_window()` 接管（只在 topbar 拖，内容区不拖）。
+   下面这几条 app-region 规则在 WKWebView 里是**无效但无害**的（留着：
+   ① 当作「哪些区域算把手」的文档；② 万一以后迁到能识别它的壳）。 */
+html.plat-mac-projecty,
+html.plat-mac-projecty * {
+  -webkit-app-region: no-drag;
+  app-region: no-drag;
+}
+/* 窗口把手：左栏工具行 / 中栏标题行 / 右栏 tab 行（组件里还有更具体的规则，这条是兜底） */
+html.plat-mac-projecty .chat-bar,
+html.plat-mac-projecty .left-tools,
+html.plat-mac-projecty .rt-tabs {
+  -webkit-app-region: drag;
+  app-region: drag;
+}
+
+/* 滚动条：5px 细条、无轨道，**只在鼠标所在的那个可滚容器上显形**（2026-10-24 用户：
+   要更窄、更贴整体风格；对话流里套着限高的思考块时，两根条不该一起冒出来）。
+   拇指默认透明、占位照留 ⇒ 显隐不跳版；`.sb-hover` 由 `lib/scrollbars.ts` 挂在**最深的**
+   那个可滚元素上（CSS `:hover` 会把祖先也点亮，做不到「只亮一根」）。
+   ⚠️ 别再往 html 上加 `scrollbar-width` / `scrollbar-color` —— Chromium 系一旦用了标准属性
+   就会**整体忽略** `::-webkit-scrollbar`（实测：5px 变回 15px 原生条）。
+   Firefox 不是目标（桌面壳是 WKWebView），标准属性那条线不写。 */
+::-webkit-scrollbar { width: 5px; height: 5px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb {
+  background: transparent;
+  border-radius: 999px;
+}
+.sb-hover::-webkit-scrollbar-thumb {
+  background: var(--color-border-strong);
+  background: color-mix(in srgb, var(--color-text-muted) 35%, transparent);
+}
+.sb-hover::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, var(--color-text-muted) 65%, transparent);
+}
+::-webkit-scrollbar-corner { background: transparent; }
+
+/* 正在流式增长的可滚容器共用的一道护栏。**这一份定义是唯一的**，但它过去靠每块自己在
+   class 上挂 —— 挂漏一块那块就重排（2026-11-04 用户连着报「展开的那块一直重绘 / 闪烁」：
+   思考体、过程体挂了，工具那三块参数/结果/错误从第一天起就没挂）。
+   现在由 `$lib/streamBody` 这个动作挂：写 `<div use:streamBody>` 就自动带上，漏不掉。
+   · `scrollbar-gutter: stable` —— 滚动条一冒出来就把内容挤窄一截，里面每一行跟着重排一次；
+     槽位常驻，宽度自始至终只有一个值（2026-10-27 外层先踩到，报的是「加载后整体跳动」）。
+   · `overflow-anchor: none` —— 浏览器自带的滚动锚定和我们自己在 ResizeObserver 里的钉底
+     **各补一遍**，同一次增长被补两次就是肉眼看到的来回跳（Chrome 实测 body 被推走 68px）。 */
+.stream-body {
+  scrollbar-gutter: stable;
+  overflow-anchor: none;
+}
+
+/* markdown 渲染结果的排版 —— **全站只有这一份**（2026-11-04 收口）。
+   收口前 ChatPanel 和 BotTimeline 各抄了一份一模一样的 8 条规则，动态面板要加第三个
+   渲染点时又得抄第三份 —— 而两份都只覆盖了 p/code/pre/ul/ol/a，评论正文里一旦出现
+   标题、表格、引用块，就退回浏览器默认样式（`h1` 在两栏面板里是一坨 2em 的黑体）。
+   用法：后端把 markdown 渲染成 HTML（`files::md_to_html`，丢原始 HTML + 剥危险 scheme），
+   界面 `<div class="md-body">{@html …}</div>`。**字号一律用 `em`**：回答是 13px、
+   动态卡片是 11px，写死 px 到了小字号的频道里代码块反而比正文大。
+   ⚠️ 只有「给人读的正文」才配这个类（思考、工具参数、工具结果是日志，保持纯文本）。
+   ⚠️ 文件预览 `.pv-md` / 技能文档 `.md` 是**文档型**排版（有自己的字号阶梯和行距），
+      不并进来 —— 它们是另一种体裁，不是这份的漏网副本。 */
+.md-body {
+  word-break: break-word;
+}
+.md-body > :first-child { margin-top: 0; }
+.md-body > :last-child { margin-bottom: 0; }
+.md-body p { margin: 0 0 0.6em; }
+.md-body h1, .md-body h2, .md-body h3,
+.md-body h4, .md-body h5, .md-body h6 {
+  margin: 0.7em 0 0.4em;
+  font-weight: 600; line-height: 1.4;
+}
+.md-body h1 { font-size: 1.25em; }
+.md-body h2 { font-size: 1.15em; }
+.md-body h3 { font-size: 1.08em; }
+.md-body h4, .md-body h5, .md-body h6 { font-size: 1em; }
+.md-body code {
+  padding: 1px 5px;
+  background: var(--color-surface-sunken);
+  border-radius: var(--radius-sm);
+  font-family: var(--font-mono);
+  font-size: 0.92em;
+}
+.md-body pre {
+  margin: 0.6em 0;
+  padding: 0.7em 0.9em;
+  background: var(--color-surface-sunken);
+  border: 1px solid var(--color-border-weak);
+  border-radius: var(--radius-md);
+  overflow-x: auto;
+  font-size: 0.92em;
+  line-height: 1.5;
+}
+.md-body pre code { padding: 0; background: none; font-size: inherit; }
+.md-body ul, .md-body ol { margin: 0 0 0.6em; padding-left: 1.6em; }
+.md-body li { margin: 0.15em 0; }
+/* 任务清单 `- [ ]` 渲染成 disabled 复选框：默认复选框在一行 11px 的文字里偏大。 */
+.md-body li input[type='checkbox'] { margin: 0 4px 0 0; vertical-align: -1px; }
+.md-body blockquote {
+  margin: 0.6em 0;
+  padding-left: 0.7em;
+  border-left: 2px solid var(--color-border-strong);
+  color: var(--color-text-muted);
+}
+.md-body table { border-collapse: collapse; max-width: 100%; }
+.md-body th, .md-body td {
+  padding: 2px 8px;
+  border: 1px solid var(--color-border-weak);
+  text-align: left;
+  vertical-align: top;
+}
+.md-body th { background: var(--color-surface-sunken); font-weight: 600; }
+.md-body hr { border: none; border-top: 1px solid var(--color-border-weak); margin: 0.7em 0; }
+.md-body img { max-width: 100%; }
+.md-body a { color: var(--color-primary); text-decoration: underline; }
+/* markdown 还没渲染好（防抖窗口）时的纯文本垫底：保留换行，但**不当 HTML 解析** */
+.md-plain { white-space: pre-wrap; }
+
+/* 拖拽分割线时禁止选中页面文本。
+   ⚠️ 必须用 **CSS 类**（带 `-webkit-` 前缀），不能用 `document.body.style.userSelect='none'` ——
+   WKWebView 对 style 属性里的 `user-select`（无前缀）不生效，拖目录/文件分割线时会把
+   两侧文本全选中（2026-10-21 用户报，截图一片蓝）。JS 侧只在拖拽期间 `body.classList` 加减这个类。 */
+body.wb-noselect,
+body.wb-noselect * {
+  -webkit-user-select: none !important;
+  user-select: none !important;
+}
+
+/* 文本选中：**默认全锁**，只放行「内容」—— 界面骨架（标题、按钮、时间条、状态文字）
+   不再跟着被框选（2026-11-10 用户：想框一段对话，常常连旁边的界面一起框进剪贴板）。
+   用 `.pj-selectable` 标出来的才是可读内容：
+     · 对话正文 / 群会话记录（选中浮出「添加到对话」）
+     · 文件预览、附件预览、代码编辑器（选中浮出「复制 / 添加到对话」）
+     · 代码变更、技能文档、日志、错误详情、子代理记录（看和复制）
+     · 右栏终端：xterm 自己维护选区、不依赖浏览器 Selection，不受这条影响
+   输入控件永远能选：改错别字、复制自己写的内容是基本操作，不能为了防误选一起锁死。
+   ⚠️ 必须写 CSS（带 `-webkit-`）：WKWebView 对 style 属性里的无前缀 `user-select` 不生效
+      （同上一条 `wb-noselect` 的坑）。 */
+html,
+body {
+  -webkit-user-select: none;
+  user-select: none;
+}
+input,
+textarea,
+[contenteditable]:not([contenteditable='false']) {
+  -webkit-user-select: text;
+  user-select: text;
+}
+/* 正文白名单。子元素跟着继承即可；**别写 `.pj-selectable *`** —— 那会把块里的按钮、
+   浮标一起打开，选中正文时把「复制 / 添加到对话」也带进剪贴板。 */
+.pj-selectable {
+  -webkit-user-select: text;
+  user-select: text;
+}
+/* 块内的交互件 / 独立面板：选中它们没有意义，也别被上面的白名单带着一起框走。 */
+button,
+.sel-tool,
+.msg-acts,
+.ai-foot,
+.tf-card,
+.et {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* ⑤ 桌面独有组件 ───────────────────────────────────────────── */
+
+/* 弹窗按钮 —— 「取消 / 确定 / 删除」全站只有这一套(2026-10-25 收口)。
+   收口前四种写法并存:DialogHost 的实心红、RewindModal 的 30px 红描边、ErrorOverlay
+   的 26px 灰描边、ConnectionSetupModal 的 13px 大按钮 —— 同样一个「确定」,四个尺寸。
+   现在:28px / 12px / radius-md,次要=透明底+发丝描边,主操作=琥珀实心+米色字,
+   危险操作=**红字描边**(不铺满色块 —— 红色铺满的块读起来像警告横幅,不像按钮)。
+   ⚠️ 别再用 .btn / .btn-primary:那是网页端(工作台外的表格页)的按钮体系。 */
+.dlg-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  height: 28px; padding: 0 12px;
+  border: 1px solid var(--color-border); border-radius: var(--radius-md);
+  background: transparent; color: var(--color-text-secondary);
+  font-size: 12px; font-weight: 500; white-space: nowrap; cursor: pointer;
+  transition: background-color var(--transition-fast), color var(--transition-fast), border-color var(--transition-fast);
+}
+.dlg-btn:hover:not(:disabled) { background: var(--color-hover); border-color: var(--color-border-strong); color: var(--color-text); }
+.dlg-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.dlg-btn.primary { background: var(--color-primary); border-color: transparent; color: var(--color-on-primary); }
+.dlg-btn.primary:hover:not(:disabled) { background: var(--color-primary-strong); border-color: transparent; color: var(--color-on-primary); }
+.dlg-btn.danger { border-color: color-mix(in srgb, var(--color-danger) 45%, transparent); color: var(--color-danger); }
+.dlg-btn.danger:hover:not(:disabled) { background: color-mix(in srgb, var(--color-danger) 10%, transparent); border-color: var(--color-danger); color: var(--color-danger); }
+/* 纯图标变体：**和文字按钮同高同圆角**，只把宽度收成正方形。
+   图标按钮以前各写各的 22/24/26px，跟旁边的文字按钮并排时矮一截、底边对不齐 ——
+   既然按钮只有这一套，尺寸也只有一个来源。 */
+.dlg-btn.icon {
+  width: 28px; padding: 0; gap: 0;
+  border-color: transparent; background: transparent; color: var(--color-text-muted);
+}
+.dlg-btn.icon:hover:not(:disabled) {
+  background: var(--color-hover); border-color: transparent; color: var(--color-text);
+}
+
+/* ── 过程文本里的代码 ──
+   思考行是**纯文本**（后端不渲染 markdown，前端也不走 `{@html}`：模型在琢磨 DOM 时
+   原文里全是 `<button>`，当 HTML 解析会凭空长出能点的控件）。这里只给排版 ——
+   切段见 `$lib/timeline` 的 `codeParts`，内置会话（`.at-body`）与群会话（`.pr-tx`）共用。
+   色底跟正文里的代码同一档（`.ai-text pre/code` = `--color-surface-sunken`），只小一号：
+   过程是次要频道，不该比回答更抢眼。 */
+.th-code {
+  display: block; margin: 6px 0; padding: 8px 10px;
+  background: var(--color-surface-sunken);
+  border: 1px solid var(--color-border-weak); border-radius: var(--radius-sm);
+  font-family: var(--font-mono); font-size: 11.5px; line-height: 1.55;
+  white-space: pre-wrap; word-break: break-word; overflow-wrap: anywhere;
+  max-width: 100%;
+}
+.th-codei {
+  padding: 1px 4px;
+  background: var(--color-surface-sunken); border-radius: var(--radius-sm);
+  font-family: var(--font-mono); font-size: 11.5px;
+  overflow-wrap: anywhere;
+}
+
+/* ── 过程行的折叠箭头 ──
+   思考行、工具行、压缩行、整段过程条、子代理每一步、群时间线每一条**共用这一枚**
+   （2026-11-05 用户：「工具调用右侧的箭头似乎比思考过程右侧的箭头小」）。
+   原来同一个位置有三种写法：CSS 三角形（两种朝向）、`▸/▾` 文本字符 —— 字符跟着字号走，
+   挨在一起就大小不一。三角形不吃字号，所以只留它。
+   收起指右，点开转 90° 指下：开合态由调用方按自己那一行的状态挂 `.down`。 */
+.proc-chev {
+  display: inline-block; flex: 0 0 auto;
+  width: 0; height: 0;
+  border-left: 4px solid currentColor;
+  border-top: 3.5px solid transparent;
+  border-bottom: 3.5px solid transparent;
+  opacity: 0.35;
+  transition: transform var(--motion-fast) var(--ease-out), opacity var(--motion-fast) var(--ease-out);
+}
+.proc-chev.down { transform: rotate(90deg); opacity: 0.7; }
+:is(button, [role="button"], summary):hover .proc-chev { opacity: 1; }
+
+/* ── 载入 ──
+   全站**只有一个 loading 标记**（2026-10-25 用户：只要 loading 状态、不要文字，要统一且有设计感）。
+   2026-11-18 定为方案 01「逐笔写出」：只取Projecty logo 的米字星芒（六笔 + 右上一点），
+   **不要方底**（用户 2026-11-18 明确去掉截图里那块琥珀方底）——针对「内容正在生成」重新设计。
+   motion 风格的逐笔描绘：每笔 pathLength=1 ⇒ dashoffset 1→0→-1 = 画出→停留→擦除，
+   六笔按 --n 错开相位形成流动，圆点最后回弹弹出。
+   用法：`<Loading />`（行内）/ `<Loading size="lg" />`（整块空白区）。
+   ⚠️ 不再写「读取中…」之类文案；无障碍名走组件里的 aria-label，视觉上只留标记。
+   ⚠️ 笔画用 --color-primary（琥珀主色）：暗色 #e9a13b、浅色 #b57607，各自主题下都清晰；
+      去掉方底后没有白字对比度问题，跟随主题比钉死一个固有色更协调。
+   周期 2.1s：六笔前 ~0.9s 里依次画出，停到 1.8s 时一起擦除重来；圆点在画完那拍弹出。 */
+@keyframes pj-ink-draw {
+  0%   { stroke-dashoffset: 1; opacity: 0; }
+  7%   { opacity: 1; }
+  42%  { stroke-dashoffset: 0; opacity: 1; }
+  85%  { stroke-dashoffset: 0; opacity: 1; }
+  100% { stroke-dashoffset: -1; opacity: 0; }
+}
+@keyframes pj-ink-dot {
+  0%, 40% { opacity: 0; scale: 0; }
+  52%     { opacity: 1; scale: 1.3; }
+  60%     { scale: 1; }
+  85%     { opacity: 1; scale: 1; }
+  96%, 100% { opacity: 0; scale: 1; }
+}
+.load-mark { display: inline-flex; align-items: center; justify-content: center; height: 15px; }
+.load-mark svg { display: block; width: 15px; height: 15px; overflow: visible; }
+.load-mark.lg { height: 30px; }
+.load-mark.lg svg { width: 30px; height: 30px; }
+.load-mark .lm-glyph {
+  fill: none; stroke: var(--color-primary); stroke-width: 2.2;
+  stroke-linecap: round; stroke-linejoin: round;
+}
+.load-mark .lm-s {
+  stroke-dasharray: 1; stroke-dashoffset: 1;
+  animation: pj-ink-draw 2.1s var(--ease-in-out) infinite;
+  animation-delay: calc(var(--n) * 0.09s);
+}
+.load-mark .lm-dot {
+  fill: var(--color-primary); stroke: none;
+  transform-box: fill-box; transform-origin: center;
+  animation: pj-ink-dot 2.1s var(--ease-out) infinite;
+}
+.loading { display: inline-flex; align-items: center; gap: 7px; color: var(--color-text-muted); font-size: 12px; }
+.loading-block {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+  min-height: 140px; color: var(--color-text-muted); font-size: 12.5px; text-align: center;
+}
+/* 空态容器里只放了一个 loading 时，让它在这个数据区里垂直+水平居中（2026-11-18 用户）。
+   这些 class 多半和错误态/提示文字共用（.th-hint.err / .dt-empty.err / .nb-more「到底了」），
+   所以用 :has(> .load-mark) 只命中「直接子元素就是 loading」那一态，不碰文字态；
+   height:100% 撑满有明确高度的数据区。box-sizing 防 padding 把容器顶出滚动条。 */
+:is(.th-hint, .dt-empty, .nb-empty, .sa-load, .bl-msg):has(> .load-mark) {
+  box-sizing: border-box; height: 100%;
+  display: flex; align-items: center; justify-content: center;
+}
+/* 系统开了「减少动态效果」：定格在「笔画已画完」那一帧——完整的星芒 */
+@media (prefers-reduced-motion: reduce) {
+  .load-mark .lm-s { animation: none; stroke-dashoffset: 0; opacity: 1; }
+  .load-mark .lm-dot { animation: none; opacity: 1; scale: 1; }
+}
+
+/* ⑥ 入场 / 退场 ─────────────────────────────────────────────
+   全站只有这一套。组件在根元素上挂一个类就行，不要再各写一份 @keyframes：
+     浮层（下拉 / 菜单 / 通知 / 设置里的选择器）→ pj-in-pop
+     模态（居中卡片 / 居中的确认框）           → pj-in-modal
+     遮罩（跟上面两者成对出现的那层）           → pj-in-fade
+     视图切换（对话 ↔ 技能中心 ↔ 自动化）      → pj-in-view
+     内容出现（会话历史 / 右栏 tab / 文件预览）→ pj-in-content
+     淡出（toast 收起）                        → pj-out-pop
+   ⚠️ 用**独立的 `translate` / `scale` 属性**而不是 `transform`：`.sp` 这类元素自带
+      `transform: translateX(-50%)` 做居中，写 transform 会在动画期间把居中顶掉。
+   ⚠️⚠️ **fill-mode 只能写 `backwards`，不能写 `both` / `forwards`**（2026-10-28 实测）：
+      `translate` / `scale` / `transform` 只要**不是 `none`**，元素就成为后代
+      `position: fixed` 的**包含块**（恒等值 `scale:1` / `translate:0 0` 也算！）。
+      用 `both` / `forwards` 时动画结束后这个恒等值**永久留在元素上** ⇒ 所有 fixed 浮层
+      改按这个元素定位，整体平移「该元素到视口左边的距离」——设置弹窗里正好偏 340px
+      （= 卡片左边距），用户 2026-10-28 报的「下拉菜单选项位置不对」就是它。
+      `backwards` 没有 after phase：动画一结束属性就回到自然值（= `none`）⇒ 不再当包含块，
+      观感与 `both` 完全一致（终态本来就等于自然态）。
+      Chrome 实测（1440 视口，卡片 left:340，子 fixed left:10）：
+        fill:both/forwards → 子落 350（错）；fill:backwards/none → 子落 10（对）。
+   ⚠️ 只做**入场**。退场一律走「先加类、延时再卸载」（见 toast.svelte.ts），
+     不用 Svelte 的 `transition:` —— 它靠 rAF，窗口被遮挡时会留下幽灵元素。
+   ⚠️ 这四个类都在下面的 reduce 里整体关掉，新增动画别绕开这个开关。 */
+@keyframes pj-pop-in { from { opacity: 0; translate: 0 -4px; } to { opacity: 1; translate: 0 0; } }
+@keyframes pj-modal-in { from { opacity: 0; scale: 0.98; } to { opacity: 1; scale: 1; } }
+@keyframes pj-fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes pj-view-in { from { opacity: 0; translate: 0 2px; } to { opacity: 1; translate: 0 0; } }
+@keyframes pj-pop-out { to { opacity: 0; translate: 0 -4px; } }
+/* 全局的转圈关键帧。`spin` 那两份是组件 scoped 的（编译后会被改名），
+   别的组件引用不到 —— 需要 spinner 的新组件一律用这一份。 */
+@keyframes pj-spin { to { transform: rotate(360deg); } }
+
+.pj-in-pop { animation: pj-pop-in var(--motion-fast) var(--ease-out) backwards; }
+.pj-in-modal { animation: pj-modal-in var(--motion-base) var(--ease-out) backwards; }
+.pj-in-fade { animation: pj-fade-in var(--motion-fast) var(--ease-out) backwards; }
+.pj-in-view { animation: pj-view-in var(--motion-fast) var(--ease-out) backwards; }
+/* 内容入场比浮层慢一档：120ms 的纯淡入在「loading → 一整屏文字」这种体量上
+   仍会被看成硬切（2026-11-15 用户）。复用同一个纯 opacity 关键帧，只换时长。
+   WAAPI 版（常驻内容根节点、不重建 DOM）在 `$lib/reveal.ts`，时长口径一致。 */
+.pj-in-content { animation: pj-fade-in var(--motion-base) var(--ease-out) backwards; }
+/* 退场是例外：`forwards` 才能把淡出停在 opacity:0，且元素随即卸载，
+   里面不可能有 fixed 后代 —— 别顺手改成 backwards，那样会闪一下回来。 */
+.pj-out-pop { animation: pj-pop-out var(--motion-fast) var(--ease-out) forwards; pointer-events: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .pj-in-pop, .pj-in-modal, .pj-in-fade, .pj-in-view, .pj-in-content, .pj-out-pop { animation: none; }
+}

@@ -1,0 +1,61 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  rust:
+    name: Rust + UI
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: agentd/ui-app/package-lock.json
+
+      - name: UI check, test, build
+        working-directory: agentd/ui-app
+        run: |
+          npm ci
+          npm run check
+          npm test
+          npm run build
+
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Rust check
+        run: cargo check --workspace --all-targets
+
+      - name: Rust test
+        run: cargo test -p projecty-agentd
+        # 日程 / 会话用例按 Asia/Shanghai 编写：next_after() 以 DateTime<Local> 为准，
+        # runner 默认 UTC 会让 +08:00 断言全部偏移 8 小时。固定执行时区。
+        env:
+          TZ: Asia/Shanghai
+
+  secrets:
+    name: Secret scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Install gitleaks
+        run: |
+          curl -sSL https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz | tar -xz gitleaks
+          sudo install -m 0755 gitleaks /usr/local/bin/gitleaks
+
+      - name: Scan git history
+        run: gitleaks git --config .gitleaks.toml --redact --verbose
