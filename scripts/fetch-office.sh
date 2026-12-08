@@ -110,7 +110,7 @@ for asset in "${targets[@]}"; do
     echo "✗ 校验清单里没有 $asset —— 上游可能改了打包方式，先不装"; rm -f "$out.part"; exit 1
   fi
   if [ "$want" != "$got" ]; then
-    echo "✗ $asset 校验失败（期望 $want，实际 $got）"; rm -f "$out.part"; exit 1
+    echo "✗ $asset 校验失败（期望 ${want}，实际 ${got}）"; rm -f "$out.part"; exit 1
   fi
   chmod +x "$out.part"
   mv "$out.part" "$out"

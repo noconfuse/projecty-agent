@@ -28,6 +28,11 @@
 # ⚠️ 签名私钥是发行方资产，不进仓库。默认从 ~/.projecty/updates-signing.pem 读。
 set -euo pipefail
 
+# bash 3.2（macOS 自带，CI macos-latest 默认 LANG=en_US.UTF-8）在 UTF-8 locale
+# 下会把紧跟 `$var` 的多字节字符（如全角括号）吞进变量名，配合 set -u 直接报
+# unbound variable 退出。强制 C locale 后标识符只按 ASCII 解析，中文输出不受影响。
+export LC_ALL=C
+
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 
@@ -88,7 +93,7 @@ cross_compile() {
     *) die "未知编译目标：$tgt" ;;
   esac
 
-  step "交叉编译 projecty（$plat）"
+  step "交叉编译 projecty（${plat}）"
   if [ "$tgt" = "x86_64-unknown-linux-gnu" ]; then
     PROJECTY_VERSION="$VERSION" \
       PROJECTY_CLIENT_MANIFEST_URL="$CLIENT_MANIFEST_URL" \
@@ -158,7 +163,7 @@ count="$(find "$BIN_DIR" -maxdepth 1 -name 'projecty-*' -type f | wc -l | tr -d 
 [ "$count" -gt 0 ] || die "四平台助手二进制一个都没编出来。请检查 target/ 权限与 rustup target。"
 
 # ── 签名清单 + GitHub Release ─────────────────────────────────────
-step "创建 GitHub Release（$VERSION，草稿）"
+step "创建 GitHub Release（${VERSION}，草稿）"
 if gh release view "$VERSION" --repo "$RELEASE_REPO" >/dev/null 2>&1; then
   warn "Release $VERSION 已存在，同名资产将被覆盖"
 else
@@ -182,7 +187,7 @@ for bin_file in "$BIN_DIR"/projecty-*; do
     --sha256 "$sha" \
     --size "$size" \
     ${PROJECTY_CLIENT_REQUIRES_FULL_INSTALL:+--requires-full-install} \
-    || die "client-add 失败（$plat）"
+    || die "client-add 失败（${plat}）"
 done
 
 step "上传资产到 GitHub Release"
