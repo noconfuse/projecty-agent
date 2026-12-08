@@ -1994,6 +1994,7 @@
            全盖到输入框容器上（2026-10-22 实测：提示被收缩成内容宽并水平居中、与输入框差 14px）。 -->
       <div class="hero-intro">
         <div class="hero-wordmark">Projecty<span class="hero-comma">，</span></div>
+        <div class="hero-slogan">把工作交给朴捷，把进度留在眼前</div>
       </div>
       <!-- 空会话：输入框就在引导区正下方，两块作为一个组合在滚动区里整体居中（2026-10-21 用户）。
            输入框上方原先那条轮播小提示已经撤掉 —— 别再加回来。 -->
@@ -2984,12 +2985,24 @@
     font-size: 0.92em;
     letter-spacing: 0;
   }
+  /* 字标下的标语（2026-12-08 用户：空态不能只剩一行字标，补一句 slogan）。
+     无衬线 + 弱化色，跟衬线琥珀字标拉开层次；限宽 30em 居中，避免在 720 容器里拉成一长条。 */
+  .hero-slogan {
+    color: var(--color-text-muted);
+    font-size: 13.5px;
+    line-height: 1.7;
+    letter-spacing: 0.02em;
+    max-width: 30em;
+    margin: 0 auto;
+    animation: hero-copy-in 520ms var(--ease-out) 180ms backwards;
+  }
   @keyframes hero-copy-in {
     from { opacity: 0; transform: translateY(3px); }
     to { opacity: 1; transform: translateY(0); }
   }
   @media (prefers-reduced-motion: reduce) {
-    .hero-wordmark {
+    .hero-wordmark,
+    .hero-slogan {
       animation: none;
     }
   }
