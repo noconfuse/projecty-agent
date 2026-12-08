@@ -73,7 +73,9 @@ step "拉取内置 OfficeCLI（agentd/vendor/）"
 "$ROOT/scripts/fetch-office.sh" --all
 
 cross_compile() {
-  local tgt="$1" plat src dst strip_note=""
+  # ⚠️ 每个变量都要显式赋空值：`local plat` 在 bash 5 下是 unset，
+  #    配合 set -u 会报 unbound variable（macOS 自带 bash 3.2 不会暴露）。
+  local tgt="$1" plat="" src="" dst="" strip_note=""
   case "$tgt" in
     aarch64-apple-darwin)       plat="darwin-arm64" ;;
     x86_64-apple-darwin)        plat="darwin-amd64" ;;
