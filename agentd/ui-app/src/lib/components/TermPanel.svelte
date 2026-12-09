@@ -117,6 +117,13 @@
     }
   }
 
+  /// 有没有一条能收输入的活会话。没有就关掉 xterm 的 stdin —— 否则光标还闪、字照收，
+  /// 但都被 `TermPipe` 丢掉，看起来像「还能敲命令」的僵尸终端（2026-12-09 用户报）。
+  /// `reconnect` 不算死：管道会攒字，重连后补发。
+  function setInputEnabled(on: boolean) {
+    if (term) term.options.disableStdin = !on;
+  }
+
   // ── 拖进终端：任务 / 文件 / 目录 / 待处理事件 ⇒ 直接写进 PTY ──
   //
   // 落点逻辑在 `$lib/term-drop.ts`（对话里的 `ExecTerm` 共用同一份）。
@@ -225,6 +232,7 @@
       sendResize(term?.cols ?? 80, term?.rows ?? 24);
       pipe.markOpen(w);
       term?.focus();
+      setInputEnabled(true);
     };
     w.onmessage = (ev) => {
       // 旧连接迟到的帧（`restart` 换了 PTY、这条还没关干净）别往当前这块 xterm 上贴：
@@ -244,6 +252,7 @@
         } else if (m.type === 'exit') {
           writer.flushNow();
           exited = true;
+          setInputEnabled(false);
         }
         return;
       }
@@ -260,10 +269,14 @@
         // 接不上画面，进程照跑 ⇒ 给「重连」；从没 open 过（任务已经结束、WS 404）才按已结束显示，
         // 别摆一个点了没反应的按钮。
         if (openedOnce) down = 'reconnect';
-        else exited = true;
+        else {
+          exited = true;
+          setInputEnabled(false);
+        }
         return;
       }
       down = openedOnce ? 'reconnect' : 'reopen';
+      if (down === 'reopen') setInputEnabled(false);
     };
   }
 
@@ -318,6 +331,7 @@
       if (seq === openSeq) {
         pipe.markDown();
         err = e instanceof Error ? e.message : String(e);
+        setInputEnabled(false);
       }
     }
   }

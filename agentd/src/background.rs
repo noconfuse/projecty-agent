@@ -8,8 +8,9 @@
 //!    （`ui-app/src/lib/components/BackgroundPill.svelte`），点开才是这份列表。
 //!
 //! 三条入口：
-//! - `run_command` 带 `background: true` ⇒ 直接在 **PTY（真终端）** 里起，工具立刻返回；
-//!   右栏「终端」tab 能接上同一条会话接管（`/api/background/ws`）；
+//! - `run_command` 带 `background: true` ⇒ 在 **PTY（真终端）里的交互式 shell** 起，工具立刻返回；
+//!   右栏「终端」tab 能接上同一条会话接管（`/api/background/ws`）。因为背后留着 shell，
+//!   按 Ctrl+C 只中断当前命令、退回提示符，人能接着敲（2026-12-09 用户）；
 //! - 没带但跑满 `CMD_TIMEOUT` ⇒ **不再杀掉**，转后台（模型忘了传参也不丢进程）。
 //!   这条路已经是个管道进程，没法再变成终端 ⇒ 只能只读看输出。
 //! - 没带、命令**自己退出了**，但它拉起来的进程还在跑 ⇒ 按**进程组**登记一条
@@ -305,9 +306,16 @@ pub fn adopt(workdir: &Path, command: &str, child: Child, buf: Arc<Buffers>) -> 
     id
 }
 
-/// 起一条后台任务：**真终端（PTY）**，右栏能接上去接管，跟用户自己开的终端同一种。
+/// 起一条后台任务：**真终端（PTY）里的交互式 shell**，右栏能接上去接管。
 ///
 /// 返回 `(id, pid)`。`background: true` 的 `run_command` 和 e2e 注入都走这里。
+///
+/// ⚠️ 命令不是用 `sh -c` 跑，而是**喂给一个交互式 shell**。区别就在 Ctrl+C：
+///    `sh -c "cmd"` 是非交互 shell、只为跑这一条，命令一被中断 shell 跟着退 ⇒ 整条任务
+///    「已结束」，没处继续输入。交互式 shell 里 Ctrl+C 只打断当前前台命令，shell 退回
+///    提示符，人能接着敲别的（2026-12-09 用户：想在一停服务后继续输命令）。
+///    代价是任务**结束语义变成「shell 退出」**：命令自己跑完也不再算结束，shell 一直
+///    留在提示符，直到用户敲 `exit`（或点「停止」）—— 对 dev server 这类常驻任务无差别。
 pub fn spawn_pty(workdir: &Path, command: &str) -> Result<(String, u32), String> {
     let (program, args) = shell_argv(command);
     let session = crate::pty::spawn_session(
@@ -320,16 +328,36 @@ pub fn spawn_pty(workdir: &Path, command: &str) -> Result<(String, u32), String>
     )
     .map_err(|e| format!("起不来：{e}"))?;
     let pid = session.pid();
+    // unix 是交互式 shell ⇒ 命令得当输入喂进去，还要先关作业控制：
+    //   `set +m` 让后续命令留在 shell 自己的进程组里 —— 「停止」是按 `kill -<pgid>`
+    //   整组收的（见 `kill_task`/`PtySession::kill`）。开着作业控制时前台命令会自成一个
+    //   进程组，只杀 shell 那个组会漏掉它，dev server 变孤儿还占着端口。
+    //   tty 输入队列会把这两行存住，等 shell 初始化完再逐行读，不会丢。
+    // windows 的 `cmd /K` 直接把命令当参数，不用喂。
+    #[cfg(not(windows))]
+    {
+        let script = format!("set +m\n{command}\n");
+        if let Err(e) = session.write_input(script.as_bytes()) {
+            // 喂不进去就把刚起的 shell 收掉，别留一条没人登记的会话
+            session.kill();
+            return Err(format!("把命令写进终端失败：{e}"));
+        }
+    }
     Ok((register_pty(workdir, command, session), pid))
 }
 
-/// 平台 shell：跟 `run_command` 的前台路径同一个写法，保证命令语义一致。
+/// 后台任务用哪种 shell 起。
+///
+/// unix：`sh -i`（交互式）—— 命令由 [`spawn_pty`] 写进终端，而不是 `-c`。
+/// windows：`cmd /K` 而不是 `/C` —— `/C` 跑完就关窗口，`/K` 会留在命令提示符。
+#[cfg(windows)]
 fn shell_argv(command: &str) -> (String, Vec<String>) {
-    if cfg!(windows) {
-        ("cmd".to_owned(), vec!["/C".to_owned(), command.to_owned()])
-    } else {
-        ("sh".to_owned(), vec!["-c".to_owned(), command.to_owned()])
-    }
+    ("cmd".to_owned(), vec!["/K".to_owned(), command.to_owned()])
+}
+
+#[cfg(not(windows))]
+fn shell_argv(_command: &str) -> (String, Vec<String>) {
+    ("sh".to_owned(), vec!["-i".to_owned()])
 }
 
 fn register_pty(workdir: &Path, command: &str, session: Arc<crate::pty::PtySession>) -> String {
@@ -909,6 +937,41 @@ mod tests {
         );
         assert!(find_task(&id).is_some(), "记录本体还在，右栏 tab 读得到输出");
 
+        remove(&id).await;
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Ctrl+C 只中断当前命令，交互式 shell 退回提示符 —— 人能接着敲（2026-12-09 用户）。
+    ///
+    /// 以前跑的是 `sh -c "cmd"`：命令一被中断，非交互 shell 跟着退，整条任务直接
+    /// 「已结束」，没处继续输入。这条测试锁住新语义：中断后 shell 还活着，敲 `exit` 才真的结束。
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn ctrl_c_returns_to_the_prompt_instead_of_ending_the_task() {
+        let _g = crate::reaper::test_guard();
+        let dir = std::env::temp_dir().join(format!("projecty-bg-ctrlc-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).expect("建临时目录");
+        let (id, _pid) = spawn_pty(&dir, "sleep 30").expect("起后台任务");
+        let s = session(&id).expect("会话在");
+        // 等 shell 起来、`sleep 30` 真的跑起来（提示符 / echo / `set +m` 都走 PTY）
+        tokio::time::sleep(Duration::from_millis(900)).await;
+
+        s.write_input(b"\x03").expect("写 Ctrl+C");
+        tokio::time::sleep(Duration::from_millis(900)).await;
+        assert!(
+            !s.exited(),
+            "Ctrl+C 之后交互式 shell 应当留在提示符，而不是整条任务结束"
+        );
+
+        // 拦信号的环境里 sleep 不会被打断，随后敲的 exit 也读不到 —— 只断言「还活着」就收尾
+        if crate::reaper::signals_deliverable() {
+            s.write_input(b"exit\n").expect("写 exit");
+            let mut rx = s.exit_watch();
+            let _ = tokio::time::timeout(Duration::from_secs(5), rx.wait_for(|v| *v)).await;
+            assert!(s.exited(), "敲 exit 之后任务该结束");
+        } else {
+            eprintln!("⚠️ 当前环境拦截信号投递（沙箱？），只断言 Ctrl+C 后 shell 还活着");
+        }
         remove(&id).await;
         let _ = std::fs::remove_dir_all(&dir);
     }
