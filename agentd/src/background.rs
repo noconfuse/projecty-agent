@@ -314,8 +314,12 @@ pub fn adopt(workdir: &Path, command: &str, child: Child, buf: Arc<Buffers>) -> 
 ///    `sh -c "cmd"` 是非交互 shell、只为跑这一条，命令一被中断 shell 跟着退 ⇒ 整条任务
 ///    「已结束」，没处继续输入。交互式 shell 里 Ctrl+C 只打断当前前台命令，shell 退回
 ///    提示符，人能接着敲别的（2026-12-09 用户：想在一停服务后继续输命令）。
-///    代价是任务**结束语义变成「shell 退出」**：命令自己跑完也不再算结束，shell 一直
-///    留在提示符，直到用户敲 `exit`（或点「停止」）—— 对 dev server 这类常驻任务无差别。
+///
+/// ⚠️ 但「任务结束」仍然按**那条命令**算，不是按 shell 算（2026-12-09 用户：Ctrl+C 之后
+///    输入框上方那枚「后台任务」chip 还挂着，应该没有）。所以命令跑完/被中断时，同一行里
+///    紧接着把退出码写进一个临时文件，[`watch_command_done`] 看到就 `mark_ended` ——
+///    胶囊立刻消失，而 shell 还活着，右栏终端照样能敲。任务记录本身照旧留 [`KEEP_DONE`]，
+///    已打开的 tab 还能接着用。
 pub fn spawn_pty(workdir: &Path, command: &str) -> Result<(String, u32), String> {
     let (program, args) = shell_argv(command);
     let session = crate::pty::spawn_session(
@@ -328,28 +332,70 @@ pub fn spawn_pty(workdir: &Path, command: &str) -> Result<(String, u32), String>
     )
     .map_err(|e| format!("起不来：{e}"))?;
     let pid = session.pid();
+    let id = new_id(pid);
     // unix 是交互式 shell ⇒ 命令得当输入喂进去，还要先关作业控制：
     //   `set +m` 让后续命令留在 shell 自己的进程组里 —— 「停止」是按 `kill -<pgid>`
     //   整组收的（见 `kill_task`/`PtySession::kill`）。开着作业控制时前台命令会自成一个
     //   进程组，只杀 shell 那个组会漏掉它，dev server 变孤儿还占着端口。
-    //   tty 输入队列会把这两行存住，等 shell 初始化完再逐行读，不会丢。
-    // windows 的 `cmd /K` 直接把命令当参数，不用喂。
+    //   `cmd; printf … > 文件` 放在**同一行**：shell 先把整行解析完，命令的 stdin 读不到
+    //   后面这句（不然 REPL 类命令会把它当输入吃掉）。tty 输入队列会把这一行存住，
+    //   等 shell 初始化完再读，不会丢。
+    // windows 的 `cmd /K` 直接把命令当参数，不用喂；也就没有这个完成探测（见 `shell_argv`）。
     #[cfg(not(windows))]
     {
-        let script = format!("set +m\n{command}\n");
+        let done = done_marker_path(&id);
+        let script = format!(
+            "set +m\n{command}; printf '%s' \"$?\" > '{}'\n",
+            done.display()
+        );
         if let Err(e) = session.write_input(script.as_bytes()) {
             // 喂不进去就把刚起的 shell 收掉，别留一条没人登记的会话
             session.kill();
             return Err(format!("把命令写进终端失败：{e}"));
         }
+        watch_command_done(id.clone(), session.clone(), done);
     }
-    Ok((register_pty(workdir, command, session), pid))
+    Ok((register_pty(workdir, command, session, id), pid))
+}
+
+/// 命令退出码的落点（见 [`spawn_pty`]）。按任务 id 唯一，跑完就删。
+#[cfg(not(windows))]
+fn done_marker_path(id: &str) -> std::path::PathBuf {
+    std::env::temp_dir().join(format!("projecty-bg-{id}.code"))
+}
+
+/// 盯「那条命令」什么时候结束：临时文件一出现就 `mark_ended`。
+///
+/// ⚠️ 只结束**任务记录**，不动 shell —— 人还能在同一个终端里接着敲命令。
+/// 250ms 一拍、只有物化在跑的后台任务才有（个位数），够轻。shell 先退了（用户敲 `exit`）
+/// 就算没等到文件也收尾，别空转。
+#[cfg(not(windows))]
+fn watch_command_done(id: String, session: Arc<crate::pty::PtySession>, path: std::path::PathBuf) {
+    tokio::spawn(async move {
+        loop {
+            if let Ok(raw) = std::fs::read_to_string(&path) {
+                let code = raw.trim().parse::<i32>().ok();
+                if let Some(t) = find_task(&id) {
+                    t.mark_ended(code);
+                }
+                let _ = std::fs::remove_file(&path);
+                return;
+            }
+            if session.exited() {
+                let _ = std::fs::remove_file(&path);
+                return;
+            }
+            tokio::time::sleep(Duration::from_millis(250)).await;
+        }
+    });
 }
 
 /// 后台任务用哪种 shell 起。
 ///
 /// unix：`sh -i`（交互式）—— 命令由 [`spawn_pty`] 写进终端，而不是 `-c`。
 /// windows：`cmd /K` 而不是 `/C` —— `/C` 跑完就关窗口，`/K` 会留在命令提示符。
+/// ⚠️ Windows 没有 `printf > 文件` 这套完成探测，任务要等 cmd 自己退（用户敲 exit）
+///    才算结束 —— 已知限制，macOS / Linux 才是主路径。
 #[cfg(windows)]
 fn shell_argv(command: &str) -> (String, Vec<String>) {
     ("cmd".to_owned(), vec!["/K".to_owned(), command.to_owned()])
@@ -360,9 +406,13 @@ fn shell_argv(_command: &str) -> (String, Vec<String>) {
     ("sh".to_owned(), vec!["-i".to_owned()])
 }
 
-fn register_pty(workdir: &Path, command: &str, session: Arc<crate::pty::PtySession>) -> String {
+fn register_pty(
+    workdir: &Path,
+    command: &str,
+    session: Arc<crate::pty::PtySession>,
+    id: String,
+) -> String {
     let pid = session.pid();
-    let id = new_id(pid);
     let task = Arc::new(Task {
         id: id.clone(),
         command: command.to_string(),
@@ -378,9 +428,14 @@ fn register_pty(workdir: &Path, command: &str, session: Arc<crate::pty::PtySessi
         .push(task.clone());
 
     // `wait_for` 在「订阅时就已经退出」的情况下立刻返回，起完就退的命令不会漏。
+    // ⚠️ 只在**还没结束**时才改：命令结束那一路由 `watch_command_done` 先标好了
+    //    （shell 之后才退），别用 shell 的退出码把「什么时候结束的」冲掉。
     let mut exit_rx = session.exit_watch();
     tokio::spawn(async move {
         let _ = exit_rx.wait_for(|v| *v).await;
+        if task.end() != End::Running {
+            return;
+        }
         let code = session
             .exit_info()
             .and_then(|i| i.code)
@@ -965,6 +1020,17 @@ mod tests {
 
         // 拦信号的环境里 sleep 不会被打断，随后敲的 exit 也读不到 —— 只断言「还活着」就收尾
         if crate::reaper::signals_deliverable() {
+            // 命令被中断 ⇒ **任务**标记为结束（输入框上方那枚 chip 该消失），
+            // 但 **shell 还活着**（上面已断言），终端照样能敲。
+            let mut ended = false;
+            for _ in 0..30 {
+                if find(&id).map(|t| !t.running).unwrap_or(false) {
+                    ended = true;
+                    break;
+                }
+                tokio::time::sleep(Duration::from_millis(100)).await;
+            }
+            assert!(ended, "命令被中断后，任务该结束（shell 仍活着）");
             s.write_input(b"exit\n").expect("写 exit");
             let mut rx = s.exit_watch();
             let _ = tokio::time::timeout(Duration::from_secs(5), rx.wait_for(|v| *v)).await;

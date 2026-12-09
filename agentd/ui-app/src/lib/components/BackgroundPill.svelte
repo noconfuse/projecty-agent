@@ -31,7 +31,10 @@
   // 「后台任务」= 助手起的、还在跑的常驻进程；「遗留进程」= 命令已经退了、它拉起的
   // 子进程还活着。两类都看得见、停得掉，但不能混成一个数 —— 更不该拿整条 `cd … && …`
   // 当遗留进程的名字（2026-11-15 用户：界面上全是不像后台任务的后台任务）。
-  const tasks = $derived(chat.detail?.background ?? []);
+  // 只挂**还在跑**的任务（2026-12-09 用户：Ctrl+C 停了服务，chip 还挂着「1 个后台任务」，
+  // 应该没有）。结束的任务记录仍留在 `background.rs::list` 里（`KEEP_DONE`），给已打开的
+  // 右栏 tab 继续读输出 / 接终端用，但不再冒充一枚「后台任务」挂在输入框上方。
+  const tasks = $derived((chat.detail?.background ?? []).filter((t) => t.running));
   const running = $derived(tasks.filter((t) => t.running).length);
   const services = $derived(tasks.filter((t) => !t.leftover));
   const leftovers = $derived(tasks.filter((t) => t.leftover));
