@@ -1650,11 +1650,15 @@ export const api = {
   fsTree: (dir: string, path?: string) => {
     const q = new URLSearchParams({ dir });
     if (path) q.set('path', path);
-    return req<{ path: string; entries: FsEntry[]; truncated: boolean }>(`/api/fs/tree?${q}`);
+    // 目录会被外部（Finder / 别的进程）改动 ⇒ 禁缓存，不然点「刷新」拿到的还是旧列表。
+    return req<{ path: string; entries: FsEntry[]; truncated: boolean }>(`/api/fs/tree?${q}`, {
+      cache: 'no-store'
+    });
   },
   fsRead: (dir: string, path: string) => {
     const q = new URLSearchParams({ dir, path });
-    return req<PreviewData>(`/api/fs/read?${q}`);
+    // 同上：文件内容会被外部改动，重读要拿到最新的。
+    return req<PreviewData>(`/api/fs/read?${q}`, { cache: 'no-store' });
   },
   /// 按文件名搜（`@` 引用面板用）。`q` 空 = 后端给根目录那一层。
   fsFind: (dir: string, q: string) => {

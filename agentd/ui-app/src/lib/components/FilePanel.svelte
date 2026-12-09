@@ -716,6 +716,9 @@
   }
 
   /// 操作（新建/重命名/删除）后**只重拉当前展开的节点**（不动未展开的，省 IO）。
+  /// 手动「刷新目录」也走这条：根 + 所有展开目录都重读，外部（Finder / 别的进程）
+  /// 删 / 改的文件能立刻反映 —— 之前按钮调的是 `fetchRoot`，只刷根、不刷已展开的
+  /// 子目录，导致子目录里删掉的文件刷新后还挂在树上。
   async function refreshTree() {
     if (!workdir) return;
     const want = [''].concat(Object.keys(expanded).filter((k) => expanded[k]));
@@ -731,6 +734,22 @@
         }
       })
     );
+    // 外部把当前打开的文件删了 ⇒ 树里没了，预览也该退场，别留个「读不到这个文件」。
+    // 媒体轮次的 currentPath 只是显示名（mediaSrc 在），不动；有未保存改动也不动。
+    if (currentPath && !mediaSrc && !dirty && !pathInTree(currentPath)) {
+      currentPath = null;
+      preview = null;
+      treeErr = null;
+    }
+  }
+
+  /// 某条相对路径是否还在当前已加载的树里（根 + 所有曾展开过的目录）。
+  function pathInTree(rel: string): boolean {
+    if (rootEntries.some((e) => e.path === rel)) return true;
+    for (const list of Object.values(children)) {
+      if (list.some((e) => e.path === rel)) return true;
+    }
+    return false;
   }
 
   async function toggleDir(e: FsEntry) {
@@ -1282,7 +1301,7 @@
           <Icon name="code" size={14} />
         </button>
       {/if}
-      <button class="ic" onclick={() => void fetchRoot(workdir)} title="刷新目录" aria-label="刷新目录">
+      <button class="ic" onclick={() => void refreshTree()} title="刷新目录" aria-label="刷新目录">
         <Icon name="refresh" size={14} />
       </button>
       <button
